@@ -73,18 +73,20 @@ class AppsPage(Gtk.Box):
         return self.table.rows
 
     # ------------------------------------------------------------------ data
-    def refresh(self):
+    def refresh(self, force=False):
+        if "apps" in self.window._jobs:
+            return
         self.table.status.set_text(tr("common.scanning"))
         def work():
-            rows = scan_apps.scan()
+            rows = scan_apps.scan(force=force)
             for row in rows:
                 row["cells"] = [row["name"], row["source"], human(row["size"]), day(row["date"])]
             return rows
         def done(rows):
             self.table.set_rows(rows, self._filter_fn())
             self.count.set_text(str(len(rows)))
-            self.window.dashboard.refresh()
-        self.window.bg(work, done)
+            self.window.dashboard.mark_dirty()
+        self.window.bg(work, done, key="apps")
 
     def _active_key(self):
         keys = ["apps.filter.all", "apps.filter.mine", "apps.filter.system",
@@ -140,7 +142,7 @@ class AppsPage(Gtk.Box):
                     dialogs.message(self.window, tr("dialogs.failed") + "\n" + "\n".join(bad))
                 else:
                     self.window.toast(tr("toast.done"))
-                self.refresh()
+                self.refresh(force=True)
                 self.window.servers.refresh()
             self.window.bg(work, done)
         self.window.bg(plan, confirm)

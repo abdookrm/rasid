@@ -64,6 +64,8 @@ class ServersPage(Gtk.Box):
 
     # ------------------------------------------------------------------ data
     def refresh(self, root=False):
+        if "servers" in self.window._jobs:
+            return
         self.table.status.set_text(tr("common.scanning"))
         def work():
             rows = scan_servers.scan(root)
@@ -82,8 +84,8 @@ class ServersPage(Gtk.Box):
                 self.empty_hint.set_text(tr("servers.unavailable"))
             else:
                 self.empty_hint.set_text(tr("servers.empty"))
-            self.window.dashboard.refresh()
-        self.window.bg(work, done)
+            self.window.dashboard.mark_dirty()
+        self.window.bg(work, done, key="servers")
 
     def _filter_fn(self):
         if self.all.get_active():
@@ -156,6 +158,6 @@ class ServersPage(Gtk.Box):
                 else:
                     self.window.toast(tr("toast.done"))
                 self.refresh()
-                self.window.apps.refresh()
+                self.window.apps.refresh(force=True)
             self.window.bg(work, done)
         self.window.bg(plan, confirm)

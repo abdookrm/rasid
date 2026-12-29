@@ -2,7 +2,7 @@
 
 import re
 
-from gi.repository import Gdk, Gio, Gtk
+from gi.repository import Gdk, Gio, GLib, Gtk
 
 from .. import actions, online, scan_servers
 from ..i18n import num, tr
@@ -19,6 +19,11 @@ class DetailsPanel(Gtk.Box):
         self.history = []
         self.chart = None
         self.live_label = None
+        self._lookup_id = 0
+        self._lookup_row = None
+        self._lookup_busy = False
+        self._tick_busy = False
+        self.logs_page = 2
         self.on_close = on_close
         self.set_size_request(320, -1)
 
@@ -39,6 +44,7 @@ class DetailsPanel(Gtk.Box):
 
         self.notebook = Gtk.Notebook()
         self.notebook.set_scrollable(True)
+        self.notebook.connect("switch-page", self._on_tab)
         self.pack_start(self.notebook, True, True, 0)
 
         self.overview = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
@@ -104,7 +110,11 @@ class DetailsPanel(Gtk.Box):
         self.path_label.set_text(row.get("path") or tr("details.no_path"))
         self._build_overview(row)
         self._build_ports(row)
-        self.refresh_logs()
+        if self.notebook.get_current_page() == self.logs_page:
+            self.refresh_logs()
+        else:
+            self.logs_view.get_buffer().set_text("")
+            self.logs_hint.set_text(tr("details.logs_only"))
 
     def _build_overview(self, row):
         if row.get("kind") == "app":
@@ -166,7 +176,30 @@ class DetailsPanel(Gtk.Box):
         box.pack_start(self.lookup_box, False, False, 0)
         self.overview.pack_start(box, False, False, 0)
         if self.window.autoweb and not row.get("desktop", {}).get("Comment"):
-            self.lookup(row)
+            self._schedule_lookup(row)
+
+    def _on_tab(self, _notebook, page, _index):
+        """Load the journal only when the logs tab is actually opened."""
+        if page is not None and self.notebook.page_num(page) == self.logs_page:
+            self.refresh_logs()
+
+    def _schedule_lookup(self, row):
+        """One lookup at a time, 300 ms after the selection settles."""
+        self._lookup_row = row
+        if self._lookup_id:
+            GLib.source_remove(self._lookup_id)
+        self._lookup_id = GLib.timeout_add(300, self._lookup_due)
+
+    def _lookup_due(self):
+        self._lookup_id = 0
+        row = self._lookup_row
+        if row is None or row is not self.row or not self.get_mapped():
+            return False
+        if self._lookup_busy:
+            self._lookup_id = GLib.timeout_add(300, self._lookup_due)
+            return False
+        self.lookup(row)
+        return False
 
     def lookup(self, row):
         def done(found):
@@ -198,7 +231,13 @@ class DetailsPanel(Gtk.Box):
                 return []
             return found
 
-        self.window.bg(work, done, quiet=True)
+        self._lookup_busy = True
+
+        def finish(found):
+            self._lookup_busy = False
+            done(found)
+
+        self.window.bg(work, finish, quiet=True)
 
     def _build_ports(self, row):
         ports = re.findall(r"(\d+)/(tcp|udp)", row.get("ports") or "")
@@ -265,9 +304,13 @@ class DetailsPanel(Gtk.Box):
     # --------------------------------------------------------------- live
     def tick(self):
         row = self.row
-        if not row or not self.chart:
+        if not row or not self.chart or row.get("kind") != "server" or not self.get_mapped():
             return
+        if self._tick_busy:
+            return
+        self._tick_busy = True
         def done(values):
+            self._tick_busy = False
             if self.row is not row or not self.chart:
                 return
             memory, cpu = values

@@ -56,19 +56,32 @@ def load_css(zoom=1.0):
     return provider
 
 
+_ICONS = {}
+
+
 def icon_pixbuf(name, size=32):
+    """Icon lookup with a cache: a table fill asks for the same few names."""
+    key = (name, size)
+    if key in _ICONS:
+        return _ICONS[key]
     theme = Gtk.IconTheme.get_default()
+    found = None
     for candidate in [name, "application-x-executable-symbolic", "application-x-executable",
                       "package-x-generic"]:
         if not candidate:
             continue
         try:
             if candidate.startswith("/"):
-                return GdkPixbuf.Pixbuf.new_from_file_at_size(candidate, size, size)
-            return theme.load_icon(candidate, size, Gtk.IconLookupFlags.FORCE_SIZE)
+                found = GdkPixbuf.Pixbuf.new_from_file_at_size(candidate, size, size)
+            else:
+                found = theme.load_icon(candidate, size, Gtk.IconLookupFlags.FORCE_SIZE)
+            break
         except GLib.Error:
             continue
-    return None
+    if len(_ICONS) > 512:
+        _ICONS.clear()
+    _ICONS[key] = found
+    return found
 
 
 def safe_image(name, size=Gtk.IconSize.BUTTON):
@@ -254,8 +267,16 @@ class Toast(Gtk.Revealer):
         return False
 
 
+CHUNK = 250
+
+
 class DataTable(Gtk.Box):
-    """Checkbox table with search, sorting and a status line."""
+    """Checkbox table with search, sorting and a status line.
+
+    Rows are appended in chunks from the main loop, so a few thousand entries
+    never block a keystroke, and the search box is debounced for the same
+    reason.
+    """
 
     def __init__(self, columns, on_select, on_activate=None, size_column=False, widths=()):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
@@ -263,6 +284,10 @@ class DataTable(Gtk.Box):
         self.checked = set()
         self.query = ""
         self.base_filter = None
+        self._generation = 0
+        self._idle_id = 0
+        self._search_id = 0
+        self._pending = []
         self.columns = columns
         self.widths = list(widths)
         self.extra = 2 if size_column else 0
@@ -337,27 +362,64 @@ class DataTable(Gtk.Box):
             yield row
 
     def fill(self):
+        """Start a new chunked fill; any fill still running is dropped."""
+        self._generation += 1
+        if self._idle_id:
+            GLib.source_remove(self._idle_id)
+            self._idle_id = 0
         self.store.clear()
-        total = 0
-        shown = 0
-        index_of = {id(row): index for index, row in enumerate(self.rows)}
-        for row in self.visible():
+        self._pending = list(self.visible())
+        self._index_of = {id(row): index for index, row in enumerate(self.rows)}
+        self._shown = 0
+        self._total = 0
+        if not self._pending:
+            self._status()
+            return
+        self._idle_id = GLib.idle_add(self._append_chunk, self._generation)
+
+    def flush(self):
+        """Finish the running fill now (used before selecting a row)."""
+        if self._idle_id:
+            GLib.source_remove(self._idle_id)
+            self._idle_id = 0
+            self._append_chunk(self._generation, budget=-1)
+
+    def _append_chunk(self, generation, budget=CHUNK):
+        if generation != self._generation:
+            return False
+        stop = len(self._pending) if budget < 0 else min(len(self._pending), budget)
+        chunk = self._pending[:stop]
+        del self._pending[:stop]
+        for row in chunk:
             cells = row.get("cells") or [""] * len(self.columns)
             self.store.append([row["key"] in self.checked, icon_pixbuf(row.get("icon"), 26),
                                *cells, float(row.get("size", 0)), float(row.get("date", 0)),
-                               index_of.get(id(row), 0)])
-            total += row.get("size", 0) if row.get("kind") == "app" else 0
-            shown += 1
-        parts = [f"{tr('common.shown')}: {num(shown)}", f"{tr('common.selected')}: {num(len(self.checked))}"]
-        if total:
-            parts.append(f"{tr('common.size')}: {human(total)}")
+                               self._index_of.get(id(row), 0)])
+            self._total += row.get("size", 0) if row.get("kind") == "app" else 0
+            self._shown += 1
+        if self._pending:
+            self._status(partial=True)
+            return True
+        self._idle_id = 0
+        self._status()
+        return False
+
+    def _status(self, partial=False):
+        parts = [f"{tr('common.shown')}: {num(self._shown)}", f"{tr('common.selected')}: {num(len(self.checked))}"]
+        if self._total:
+            parts.append(f"{tr('common.size')}: {human(self._total)}")
+        if partial:
+            parts.append(tr("common.loading"))
         self.status.set_text(" · ".join(parts))
 
     def _tooltip(self, view, x, y, keyboard, tooltip):
         info = view.get_path_at_pos(x, y)
         if not info:
             return False
-        row = self.rows[self.store[info[0]][-1]]
+        try:
+            row = self.rows[self.store[info[0]][-1]]
+        except (IndexError, KeyError):
+            return False
         text = "\n".join(filter(None, [row.get("name", ""), row.get("source", ""),
                                         row.get("path", ""), row.get("info", "")]))
         tooltip.set_text(text or None)
@@ -365,14 +427,23 @@ class DataTable(Gtk.Box):
 
     def set_search(self, text):
         self.query = (text or "").strip().lower()
+        if self._search_id:
+            GLib.source_remove(self._search_id)
+        self._search_id = GLib.timeout_add(180, self._search_now)
+
+    def _search_now(self):
+        self._search_id = 0
         self.fill()
+        return False
 
     # -- selection --------------------------------------------------------
     def _toggled(self, _cell, path):
-        row = self.store[path]
+        try:
+            row = self.store[path]
+            key = self.rows[row[-1]]["key"]
+        except (IndexError, KeyError):
+            return
         row[0] = not row[0]
-        index = row[-1]
-        key = self.rows[index]["key"]
         if row[0]:
             self.checked.add(key)
         else:
@@ -408,6 +479,7 @@ class DataTable(Gtk.Box):
             index = self.rows.index(row)
         except ValueError:
             return
+        self.flush()
         for position, stored in enumerate(self.store):
             if stored[-1] == index:
                 self.view.get_selection().select_path(Gtk.TreePath.new_from_indices([position]))

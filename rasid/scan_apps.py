@@ -3,6 +3,7 @@
 import glob
 import os
 import re
+import time
 
 from . import model
 from .i18n import tr
@@ -32,18 +33,48 @@ def desktop_info(path):
     return fields
 
 
+class DesktopIndex(dict):
+    """Desktop entries plus the lookup maps used by every package row."""
+
+    def __init__(self, entries=None):
+        super().__init__(entries or {})
+        self.exact = {}
+        self.prefix = {}
+        for key, info in self.items():
+            lowered = key.lower()
+            self.exact.setdefault(lowered, info)
+            self.exact.setdefault(lowered.replace("_", "-"), info)
+            if len(lowered) >= 4:
+                self.prefix.setdefault(lowered[:6], info)
+
+
 def desktop_index():
-    index = {}
+    index = DesktopIndex()
     for folder in DESKTOP_DIRS:
         for path in glob.glob(os.path.join(folder, "*.desktop")):
             info = desktop_info(path)
             if info.get("NoDisplay", "").lower() == "true":
                 continue
             index.setdefault(os.path.basename(path)[: -len(".desktop")], info)
-    return index
+    return DesktopIndex(index)
 
 
 def _match_desktop(index, *candidates):
+    if isinstance(index, DesktopIndex):
+        for candidate in candidates:
+            if not candidate:
+                continue
+            lowered = candidate.lower()
+            found = (index.exact.get(candidate) or index.exact.get(lowered)
+                     or index.exact.get(lowered.replace("_", "-")))
+            if found:
+                return found
+        for candidate in candidates:
+            if candidate and len(candidate) >= 4:
+                found = index.prefix.get(candidate.lower()[:6])
+                if found:
+                    return found
+        return {}
     for candidate in candidates:
         if not candidate:
             continue
@@ -83,12 +114,26 @@ def _icon(info, fallback="package-x-generic"):
     return name
 
 
+_MANUAL_TTL = 120.0
+_manual_cache = {"at": 0.0, "names": set()}
+
+
+def manual_names(pkg):
+    """User-installed names, cached: `dnf repoquery` alone takes seconds."""
+    now = time.time()
+    if _manual_cache["names"] and now - _manual_cache["at"] < _MANUAL_TTL:
+        return _manual_cache["names"]
+    names = pkg.manual_names()
+    _manual_cache.update(at=now, names=names)
+    return names
+
+
 def scan_native(index):
     pkg = platform().pkg
     rows = []
     if not pkg.available():
         return rows
-    manual = pkg.manual_names()
+    manual = manual_names(pkg)
     for item in pkg.listing():
         name = item["name"]
         info = _match_desktop(index, name)
@@ -154,30 +199,55 @@ def scan_manual(index):
         rows.append(model.app_row(name or os.path.basename(path), source, du(path), int(mtime(path)),
                                   path, ("file", path), _icon(info), path, info))
 
+    shortcuts = []
     for key, info in index.items():
         path = info.get("file", "")
         if "X-Flatpak" in info or not path:
             continue
-        if path.startswith(HOME) or not pkg.owner(path):
+        if path.startswith(HOME):
             add(path, tr("source.shortcut"), info.get("Name") or key)
+        else:
+            shortcuts.append((path, info.get("Name") or key))
+
+    opt_dirs = [path for path in glob.glob("/opt/*") if os.path.isdir(path)]
+    owned = pkg.owners([path for path, _name in shortcuts] + opt_dirs)
+    for path, name in shortcuts:
+        if not owned.get(path):
+            add(path, tr("source.shortcut"), name)
+    for path in opt_dirs:
+        if not owned.get(path):
+            add(path, tr("source.opt"))
 
     for folder in APPIMAGE_DIRS:
         for path in glob.glob(HOME + folder + "/*.AppImage") + glob.glob(HOME + folder + "/*.appimage"):
             add(path, tr("source.appimage"))
-
-    for path in glob.glob("/opt/*"):
-        if os.path.isdir(path) and not pkg.owner(path):
-            add(path, tr("source.opt"))
 
     for path in glob.glob("/usr/local/bin/*"):
         add(path, tr("source.manual"))
     return rows
 
 
-def scan():
+SCAN_TTL = 20.0
+_cache = {"at": 0.0, "rows": []}
+
+
+def invalidate():
+    """Drop the cached inventory after packages are installed or removed."""
+    _cache.update(at=0.0, rows=[])
+    _manual_cache.update(at=0.0, names=set())
+
+
+def scan(force=False):
+    """Inventory rows, reused for a few seconds so refreshes stay cheap."""
+    if force:
+        invalidate()
+    now = time.time()
+    if not force and _cache["rows"] and now - _cache["at"] < SCAN_TTL:
+        return _cache["rows"]
     index = desktop_index()
     rows = scan_native(index) + scan_flatpak(index) + scan_snap(index) + scan_manual(index)
     rows.sort(key=model.sort_key)
+    _cache.update(at=now, rows=rows)
     return rows
 
 

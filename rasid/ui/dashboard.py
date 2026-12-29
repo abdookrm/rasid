@@ -1,6 +1,8 @@
 """Dashboard: totals, space by source, largest apps, failed units and health."""
 
-from gi.repository import Gtk
+import time
+
+from gi.repository import GLib, Gtk
 
 from .. import actions
 from ..i18n import num, tr
@@ -16,6 +18,10 @@ class DashboardPage(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self.window = window
         self.updates_count = 0
+        self.dirty = True
+        self._rebuild_id = 0
+        self._failed = []
+        self._failed_at = 0.0
         self.box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
         self.box.set_border_width(16)
         scroll = Gtk.ScrolledWindow()
@@ -32,12 +38,36 @@ class DashboardPage(Gtk.Box):
                                   self.check_updates, text=tr("maint.check")), False, False, 0)
         self.pack_start(head, False, False, 0)
         self.pack_start(scroll, True, True, 0)
+        self.connect("map", lambda *_: self.mark_dirty() if self.dirty else None)
 
     def refresh_all(self):
-        self.window.apps.refresh()
+        self.window.apps.refresh(force=True)
         self.window.servers.refresh()
 
+    def _failed_units(self):
+        """`systemctl` runs on the main loop, so its answer is reused briefly."""
+        if self.window.platform.services.key == "none":
+            return []
+        now = time.time()
+        if now - self._failed_at > 30:
+            self._failed = sorted(self.window.platform.services.failed())
+            self._failed_at = now
+        return self._failed
+
+    def mark_dirty(self):
+        """Ask for a rebuild; the work happens only when the page is visible."""
+        self.dirty = True
+        if self.get_mapped() and not self._rebuild_id:
+            self._rebuild_id = GLib.idle_add(self._rebuild_when_visible)
+
+    def _rebuild_when_visible(self):
+        self._rebuild_id = 0
+        if self.dirty and self.get_mapped():
+            self.refresh()
+        return False
+
     def refresh(self):
+        self.dirty = False
         for child in self.box.get_children():
             self.box.remove(child)
         apps = self.window.apps.rows
@@ -76,7 +106,7 @@ class DashboardPage(Gtk.Box):
             row.pack_start(card, True, True, 0)
         self.box.pack_start(row, False, False, 0)
 
-        failed = sorted(self.window.platform.services.failed()) if self.window.platform.services.key != "none" else []
+        failed = self._failed_units()
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         card.get_style_context().add_class("card")
         card.pack_start(label(tr("dash.failed"), "title"), False, False, 0)

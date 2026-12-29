@@ -124,3 +124,57 @@ def test_parse_proc_net_uses_inode_map(tmp_path):
     comm.write_text("nginx\n", encoding="utf-8")
     found = scan_servers.parse_proc_net([(str(table), "tcp")], {"4242": 321}, comm_root=str(tmp_path))
     assert found == [("tcp", "8080", True, "nginx", 321)]
+
+
+# ------------------------------------------------------- desktop index and batching
+
+def test_desktop_index_matches_exactly_and_by_prefix():
+    from rasid import scan_apps
+
+    index = scan_apps.DesktopIndex({
+        "org.gnome.Nautilus": {"Name": "Files", "Icon": "system-file-manager"},
+        "firefox": {"Name": "Firefox", "Icon": "firefox"},
+        "gimp": {"Name": "GIMP", "Icon": "gimp"},
+    })
+    assert scan_apps._match_desktop(index, "firefox")["Name"] == "Firefox"
+    assert scan_apps._match_desktop(index, "Firefox")["Name"] == "Firefox"
+    assert scan_apps._match_desktop(index, "org.gnome.nautilus")["Name"] == "Files"
+    # underscore spellings are aliases of the dash form
+    dashed = scan_apps.DesktopIndex({"gnome-terminal": {"Name": "Terminal"}})
+    assert scan_apps._match_desktop(dashed, "gnome_terminal")["Name"] == "Terminal"
+    # a package name that only shares the first six characters still matches
+    assert scan_apps._match_desktop(index, "firefox-esr")["Name"] == "Firefox"
+    assert scan_apps._match_desktop(index, "nothing-here") == {}
+
+
+def test_desktop_index_agrees_with_the_slow_path():
+    from rasid import scan_apps
+
+    entries = {f"app-{index}": {"Name": f"App {index}"} for index in range(40)}
+    fast = scan_apps.DesktopIndex(entries)
+    for name in list(entries) + ["app-7", "APP-9", "app_3", "missing", ""]:
+        assert scan_apps._match_desktop(fast, name) == scan_apps._match_desktop(entries, name)
+
+
+def test_package_owners_queries_each_path_once_and_runs_in_parallel():
+    import threading
+
+    from rasid.platform import PackageManager
+
+    class Stub(PackageManager):
+        def __init__(self):
+            self.calls = []
+            self.gate = threading.Barrier(4, timeout=10)
+
+        def owner(self, path):
+            self.calls.append(path)
+            self.gate.wait()
+            return "pkg-" + path.rsplit("/", 1)[-1]
+
+    stub = Stub()
+    paths = [f"/usr/share/applications/a{i}.desktop" for i in range(4)] * 2
+    owned = stub.owners(paths)
+    assert len(stub.calls) == 4, "duplicate paths must be queried once"
+    assert owned["/usr/share/applications/a1.desktop"] == "pkg-a1.desktop"
+    assert set(owned) == set(paths)
+    assert stub.owners([]) == {}

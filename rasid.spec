@@ -1,5 +1,5 @@
 Name:       rasid
-Version:    7.0.0
+Version:    7.0.1
 Release:    1
 Summary:    Inspect installed apps, local servers and open ports
 License:    MIT

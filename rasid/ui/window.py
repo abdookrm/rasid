@@ -2,6 +2,7 @@
 
 import os
 import subprocess
+import sys
 import threading
 
 from gi.repository import Gdk, GLib, Gtk
@@ -29,6 +30,7 @@ class MainWindow(Gtk.Window):
         self.autoweb = bool(state.get("autoweb", True))
         self.mode = ""
         self.detail_page = False
+        self._jobs = set()
         self.details_visible = False
         window_state = state.get("window") or {}
         self.set_default_size(int(window_state.get("width", 1240)), int(window_state.get("height", 800)))
@@ -282,31 +284,58 @@ class MainWindow(Gtk.Window):
             if row and row.page == page:
                 self.listbox.select_row(row)
 
-    def bg(self, work, done=None, quiet=False):
+    def bg(self, work, done=None, quiet=False, key=None):
+        """Run work off the main loop and finish on it.
+
+        A keyed job is single-flight: pressing refresh while a scan of the same
+        page is running is ignored instead of stacking threads and results.
+        """
+        if key:
+            if key in self._jobs:
+                return False
+            self._jobs.add(key)
+
+        def finish(result, failed=False):
+            if key:
+                self._jobs.discard(key)
+            if failed or not done:
+                return False
+            try:
+                done(result)
+            except Exception as error:  # a broken callback must not stop the loop
+                print(f"rasid: {error}", file=sys.stderr)
+            return False
+
         def job():
             try:
                 result = work()
             except Exception as error:  # surfaced as a toast, never as a traceback
                 if not quiet:
                     message = tr("toast.scan_failed", error=str(error))
-                    GLib.idle_add(lambda text=message: self.toast.show(text))
+                    GLib.idle_add(lambda text=message: self.toast.show(text) and False)
+                GLib.idle_add(lambda: finish(None, True))
                 return
-            if done:
-                GLib.idle_add(lambda: done(result) and False)
+            GLib.idle_add(lambda: finish(result))
         threading.Thread(target=job, daemon=True).start()
+        return True
 
     def _tick(self):
         self.details.tick()
         return True
 
     def _auto_refresh(self):
-        if self.platform.services.key != "none" and self.servers.rows:
-            self.servers.refresh()
+        """Refresh the page the user is looking at, and never while hidden."""
+        if self.is_active() and not self._jobs:
+            page = self.pages.get_visible_child_name()
+            if page == "servers" and self.platform.services.key != "none":
+                self.servers.refresh()
+            elif page == "apps":
+                self.apps.refresh()
         GLib.timeout_add_seconds(int(state.get("refresh", 20)), self._auto_refresh)
         return False
 
     def refresh_all(self):
-        self.apps.refresh()
+        self.apps.refresh(force=True)
         self.servers.refresh()
         self.toast.show(tr("toast.refreshed"))
 
@@ -325,17 +354,24 @@ class MainWindow(Gtk.Window):
         elif value == "light":
             settings.set_property("gtk-application-prefer-dark-theme", False)
         else:
-            dark = False
-            try:
-                out = subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
-                                     capture_output=True, text=True, timeout=4).stdout
-                dark = "prefer-dark" in out
-            except (OSError, subprocess.SubprocessError):
-                dark = False
-            settings.set_property("gtk-application-prefer-dark-theme", dark)
-        self.theme_button.set_tooltip_text(tr("settings.theme_dark") if not
-                                           settings.get_property("gtk-application-prefer-dark-theme")
-                                           else tr("settings.theme_light"))
+            def done(out):
+                settings.set_property("gtk-application-prefer-dark-theme", "prefer-dark" in out)
+                self._theme_tooltip()
+            self.bg(self._gnome_scheme, done, quiet=True)
+        self._theme_tooltip()
+
+    def _theme_tooltip(self):
+        dark = Gtk.Settings.get_default().get_property("gtk-application-prefer-dark-theme")
+        self.theme_button.set_tooltip_text(tr("settings.theme_light") if dark else tr("settings.theme_dark"))
+
+    @staticmethod
+    def _gnome_scheme():
+        """Read the desktop colour scheme off the main loop: gsettings can stall."""
+        try:
+            return subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
+                                  capture_output=True, text=True, timeout=4).stdout
+        except (OSError, subprocess.SubprocessError):
+            return ""
 
     def toggle_theme(self):
         dark = Gtk.Settings.get_default().get_property("gtk-application-prefer-dark-theme")

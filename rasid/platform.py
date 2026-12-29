@@ -4,6 +4,7 @@ Every command is described here once so the rest of the app never guesses a
 distribution. Parsers are plain functions so tests can feed them fixtures.
 """
 
+from concurrent.futures import ThreadPoolExecutor
 import glob
 import os
 import re
@@ -223,6 +224,21 @@ class PackageManager:
 
     def owner(self, path):
         return ""
+
+    def owners(self, paths):
+        """Map every path to its package name with parallel queries.
+
+        One query per path costs about 30 ms; a serial pass over the desktop
+        entries of a full desktop system spent more than twenty seconds.
+        """
+        unique = [path for path in dict.fromkeys(paths) if path]
+        if not unique:
+            return {}
+        if len(unique) == 1:
+            return {unique[0]: self.owner(unique[0])}
+        with ThreadPoolExecutor(max_workers=min(8, len(unique))) as pool:
+            names = list(pool.map(self.owner, unique))
+        return dict(zip(unique, names))
 
     def info(self, name):
         return ""

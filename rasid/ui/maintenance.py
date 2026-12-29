@@ -92,7 +92,7 @@ class UpdatesTab(BaseTab):
         def done(items):
             self.set_items(items)
             self.window.dashboard.updates_count = len(items or [])
-            self.window.dashboard.refresh()
+            self.window.dashboard.mark_dirty()
             if not items:
                 self.window.toast(tr("maint.up_to_date"))
         self.window.bg(work, done)
@@ -127,7 +127,7 @@ class UpdatesTab(BaseTab):
             else:
                 self.window.toast(tr("maint.updated", count=len(chosen)))
             self.check()
-            self.window.apps.refresh()
+            self.window.apps.refresh(force=True)
         self.window.bg(work, done)
 
 
@@ -266,7 +266,7 @@ class HistoryTab(BaseTab):
                 dialogs.message(self.window, tr("dialogs.failed") + "\n" + "\n".join(bad))
             else:
                 self.window.toast(tr("toast.done"))
-                self.window.apps.refresh()
+                self.window.apps.refresh(force=True)
         self.window.bg(work, done)
 
 
