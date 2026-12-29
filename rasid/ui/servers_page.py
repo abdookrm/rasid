@@ -158,6 +158,6 @@ class ServersPage(Gtk.Box):
                 else:
                     self.window.toast(tr("toast.done"))
                 self.refresh()
-                self.window.apps.refresh(force=True)
+                self.window.apps.refresh()
             self.window.bg(work, done)
         self.window.bg(plan, confirm)

@@ -137,7 +137,7 @@ class SettingsPage(Gtk.Box):
         mode = self.digits.get_active_id() or "latin"
         state.set("digits", mode)
         i18n.set_digits(mode)
-        self.window.apps.refresh(force=True)
+        self.window.apps.refresh()
         self.window.servers.refresh()
 
     def change_zoom(self):
