@@ -28,13 +28,17 @@ headerbar { border-bottom: 1px solid alpha(@theme_fg_color, .09); }
 .headline { font-size: 21px; font-weight: 800; }
 .dim { opacity: .62; }
 .mono { font-family: monospace; font-size: 12px; }
-.card { background: @theme_base_color; border: 1px solid alpha(@theme_fg_color, .14);
+.card { background: @theme_base_color; border: 1px solid alpha(@theme_fg_color, .16);
         border-radius: 14px; padding: 14px; }
-.tile { background: alpha(@theme_selected_bg_color, .08); border-radius: 12px; padding: 12px 14px; }
+.tile { background: alpha(@theme_selected_bg_color, .10);
+        border: 1px solid alpha(@theme_selected_bg_color, .22);
+        border-radius: 12px; padding: 10px 12px; }
 .big { font-size: 22px; font-weight: 800; color: @theme_selected_bg_color; }
 .value { font-size: 15px; font-weight: 700; }
 .toolbar { padding: 6px 12px; }
 .pill { background: alpha(@theme_selected_bg_color, .12); border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+notebook > header > tabs > tab { padding: 5px 9px; min-height: 16px; }
+notebook > header > tabs > tab label { font-size: 0.92em; }
 .toast { background: alpha(@theme_fg_color, .92); color: @theme_bg_color; border-radius: 999px; padding: 8px 18px; }
 treeview.view { padding: 7px 6px; }
 treeview.view:hover { background: alpha(@theme_fg_color, .05); }
@@ -114,6 +118,20 @@ def icon_button(icon_name, tooltip, callback, text=""):
     return widget
 
 
+def text_button(icon_name, text, callback, tooltip=None):
+    """Icon plus a visible label: settings cards need words, not only tooltips."""
+    widget = Gtk.Button()
+    box = Gtk.Box(spacing=6)
+    if has_icon(icon_name):
+        box.pack_start(Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.BUTTON), False, False, 0)
+    box.pack_start(Gtk.Label(label=text), False, False, 0)
+    widget.add(box)
+    widget.set_tooltip_text(tooltip or text)
+    widget.get_accessible().set_name(text)
+    widget.connect("clicked", lambda *_: callback())
+    return widget
+
+
 def label(text, css="", **kwargs):
     widget = Gtk.Label(label=text, xalign=0, **kwargs)
     if css:
@@ -152,16 +170,26 @@ def card(title, child, subtitle=None):
     return box
 
 
-def tiles(data, per_row=4):
-    grid = Gtk.Grid(column_spacing=10, row_spacing=10, column_homogeneous=True)
-    for index, (title, value) in enumerate(data):
-        tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        tile.get_style_context().add_class("tile")
-        tile.set_hexpand(True)
-        tile.pack_start(label(title, "dim", ellipsize=3), False, False, 0)
-        tile.pack_start(label(str(value), "big", ellipsize=3), False, False, 0)
-        grid.attach(tile, index % per_row, index // per_row, 1, 1)
-    return grid
+def tile(title, value, title_css="dim", value_css="big"):
+    """One small card: the title wraps instead of being cut to a few letters."""
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+    box.get_style_context().add_class("tile")
+    box.set_hexpand(True)
+    box.pack_start(label(title, title_css, wrap=True, max_width_chars=16), False, False, 0)
+    box.pack_start(label(str(value), value_css, wrap=True, max_width_chars=16), False, False, 0)
+    return box
+
+
+def tiles(data, per_row=5):
+    """Flow layout: five tiles on a wide window, two or three when it narrows."""
+    flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True,
+                       max_children_per_line=per_row, min_children_per_line=1,
+                       column_spacing=10, row_spacing=10, valign=Gtk.Align.START)
+    flow.set_sort_func(lambda first, second: 0)
+    for title, value in data:
+        flow.add(tile(title, value))
+    flow.show_all()
+    return flow
 
 
 def _rounded(cr, x, width, height):

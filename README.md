@@ -8,7 +8,7 @@
 
 *Everything installed, everything running — in one window.*
 
-![الإصدار](https://img.shields.io/badge/الإصدار-7.0.1-0b7285)
+![الإصدار](https://img.shields.io/badge/الإصدار-7.0.2-0b7285)
 ![الرخصة](https://img.shields.io/badge/الرخصة-MIT-2f9e44)
 ![المنصات](https://img.shields.io/badge/المنصات-Fedora%20·%20Debian%20·%20Arch%20·%20openSUSE%20·%20Alpine%20·%20Void-1971c2)
 ![اللغات](https://img.shields.io/badge/اللغات-8-7048e8)
@@ -43,14 +43,14 @@ python3 rasid.py
 
 ```bash
 sudo dnf install python3-gobject gtk3 iproute polkit
-sudo rpm -i rasid-7.0.1-1.noarch.rpm      # من صفحة الإصدارات
+sudo rpm -i rasid-7.0.2-1.noarch.rpm      # من صفحة الإصدارات
 ```
 
 ### Debian / Ubuntu
 
 ```bash
 sudo apt install python3-gi gir1.2-gtk-3.0 iproute2
-sudo apt install ./rasid_7.0.1-1_all.deb  # من صفحة الإصدارات
+sudo apt install ./rasid_7.0.2-1_all.deb  # من صفحة الإصدارات
 ```
 
 ### Arch / Manjaro
@@ -75,8 +75,8 @@ sudo xbps-install python3-gobject gtk+3.0 iproute2   # Void
 ### من أرشيف الإصدار (أي توزيعة)
 
 ```bash
-tar xzf rasid-7.0.0.tar.gz
-cd rasid-7.0.0
+tar xzf rasid-7.0.2.tar.gz
+cd rasid-7.0.2
 sudo ./install.sh                 # أو: PREFIX=$HOME/.local ./install.sh
 sudo ./install.sh --uninstall     # للإزالة
 ```
@@ -84,8 +84,8 @@ sudo ./install.sh --uninstall     # للإزالة
 ### AppImage
 
 ```bash
-chmod +x Rasid-7.0.0-x86_64.AppImage
-./Rasid-7.0.0-x86_64.AppImage     # يستخدم python3 وGTK الموجودين على النظام
+chmod +x Rasid-7.0.2-x86_64.AppImage
+./Rasid-7.0.2-x86_64.AppImage     # يستخدم python3 وGTK الموجودين على النظام
 ```
 
 ### Flatpak
@@ -143,11 +143,17 @@ packaging/            RPM، DEB، Flatpak، AppImage، AUR
 ## التطوير
 
 ```bash
-python3 -m pytest tests -q          # 33 اختبارًا
+python3 -m pytest tests -q          # 56 اختبارًا
 python3 -m pyflakes rasid tests tools
 sh scripts/check-release.sh         # تطابق الإصدار بين كل ملفات الحزم
 timeout 25 xvfb-run -a python3 rasid.py   # فحص إقلاع (124 = نجاح)
 ```
+
+## التشخيص والتحديث
+
+- **سجل الأخطاء:** `~/.cache/rasid/logs/rasid.log` يجمع أخطاء بايثون وتحذيرات GTK مع الصفحة التي حدثت فيها. من «الإعدادات ← سجل الأخطاء» تعرضه أو تنسخ تقريرًا كاملًا أو تحفظه في ملف.
+- **فحص التحديثات:** زر في الشريط العلوي وبطاقة في الإعدادات تقارن إصدارك بآخر إصدار على GitHub وتقترح الحزمة المناسبة لتوزيعتك.
+- التفاصيل والقواعد: [docs/diagnostics.md](docs/diagnostics.md).
 
 ## الخصوصية
 

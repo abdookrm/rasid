@@ -38,7 +38,7 @@ python3 rasid.py
 
 ```bash
 rpmbuild -bb rasid.spec --define "_sourcedir $PWD"
-sudo dnf install ~/rpmbuild/RPMS/noarch/rasid-7.0.1-1.noarch.rpm
+sudo dnf install ~/rpmbuild/RPMS/noarch/rasid-7.0.2-1.noarch.rpm
 ```
 
 ## DEB
@@ -46,7 +46,7 @@ sudo dnf install ~/rpmbuild/RPMS/noarch/rasid-7.0.1-1.noarch.rpm
 ```bash
 cp -a packaging/debian debian
 dpkg-buildpackage -us -uc -b
-sudo apt install ../rasid_7.0.1-1_all.deb
+sudo apt install ../rasid_7.0.2-1_all.deb
 ```
 
 ## Flatpak
@@ -61,7 +61,7 @@ flatpak run io.github.rasid.Rasid
 
 ```bash
 sh packaging/AppImage/build.sh
-./Rasid-7.0.1-x86_64.AppImage
+./Rasid-7.0.2-x86_64.AppImage
 ```
 
 ## AUR
@@ -73,7 +73,7 @@ cd packaging/aur && makepkg -si
 ## التحقق من التثبيت
 
 ```bash
-rasid --version          # Rasid 7.0.1
+rasid --version          # Rasid 7.0.2
 rasid --json --servers | head
 ```
 

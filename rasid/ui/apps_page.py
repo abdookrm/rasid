@@ -15,6 +15,7 @@ class AppsPage(Gtk.Box):
     def __init__(self, window):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self.window = window
+        self._rerun = False
         self.table = DataTable([tr("common.name"), tr("common.source"), tr("common.size"),
                                 tr("common.date")], window.show_details, size_column=True,
                                widths=[0, 120, 90, 100])
@@ -73,10 +74,13 @@ class AppsPage(Gtk.Box):
         return self.table.rows
 
     # ------------------------------------------------------------------ data
-    def refresh(self, force=False):
+    def refresh(self, force=False, quiet=False):
+        """A quiet refresh keeps the status line still for the 20 s auto refresh."""
         if "apps" in self.window._jobs:
+            self._rerun = self._rerun or force
             return
-        self.table.status.set_text(tr("common.scanning"))
+        if not quiet or not self.table.rows:
+            self.table.status.set_text(tr("common.scanning"))
         def work():
             rows = scan_apps.scan(force=force)
             for row in rows:
@@ -86,6 +90,9 @@ class AppsPage(Gtk.Box):
             self.table.set_rows(rows, self._filter_fn())
             self.count.set_text(str(len(rows)))
             self.window.dashboard.mark_dirty()
+            if self._rerun:
+                pending, self._rerun = self._rerun, False
+                self.refresh(force=bool(pending))
         self.window.bg(work, done, key="apps")
 
     def _active_key(self):

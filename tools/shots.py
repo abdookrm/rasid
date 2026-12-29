@@ -55,6 +55,14 @@ def single(args):
 
     GLib.timeout_add_seconds(2, pick_detail)
 
+    def park_pointer():
+        """A resting pointer pops a tooltip window that reads back as a black box."""
+        try:
+            display = Gdk.Display.get_default()
+            display.get_default_seat().get_pointer().warp(Gdk.Screen.get_default(), 2, 2)
+        except Exception:
+            pass
+
     def snapshot():
         surface = window.get_window()
         if surface is None:
@@ -68,7 +76,8 @@ def single(args):
         Gtk.main_quit()
         return False
 
-    GLib.timeout_add_seconds(args.delay, snapshot)
+    GLib.timeout_add_seconds(args.delay, lambda: (park_pointer(), False)[1])
+    GLib.timeout_add_seconds(args.delay + 1, snapshot)
     Gtk.main()
     return 0
 

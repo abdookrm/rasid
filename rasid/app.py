@@ -4,7 +4,7 @@ import argparse
 import json
 import sys
 
-from . import VERSION, i18n, state
+from . import VERSION, errorlog, i18n, state
 
 
 def build_parser():
@@ -38,6 +38,7 @@ def inventory(apps=True, servers=True):
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
+    errorlog.install()
     if args.version:
         print(f"Rasid {VERSION}")
         return 0

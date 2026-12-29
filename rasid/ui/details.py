@@ -8,7 +8,7 @@ from .. import actions, online, scan_servers
 from ..i18n import num, tr
 from ..runners import age_days, bidi, human
 from . import dialogs
-from .widgets import COLORS, icon_button, icon_pixbuf, label
+from .widgets import COLORS, icon_button, icon_pixbuf, label, text_button, tile
 
 
 class DetailsPanel(Gtk.Box):
@@ -43,7 +43,7 @@ class DetailsPanel(Gtk.Box):
         self.pack_start(header, False, False, 0)
 
         self.notebook = Gtk.Notebook()
-        self.notebook.set_scrollable(True)
+        self.notebook.set_scrollable(False)
         self.notebook.connect("switch-page", self._on_tab)
         self.pack_start(self.notebook, True, True, 0)
 
@@ -112,7 +112,7 @@ class DetailsPanel(Gtk.Box):
         self._build_ports(row)
         if self.notebook.get_current_page() == self.logs_page:
             self.refresh_logs()
-        else:
+        elif getattr(self, "logs_view", None):
             self.logs_view.get_buffer().set_text("")
             self.logs_hint.set_text(tr("details.logs_only"))
 
@@ -130,12 +130,7 @@ class DetailsPanel(Gtk.Box):
             ]
             grid = Gtk.Grid(column_spacing=10, row_spacing=10, column_homogeneous=True)
             for index, (title, value) in enumerate(data):
-                tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-                tile.get_style_context().add_class("tile")
-                tile.set_hexpand(True)
-                tile.pack_start(label(title, "dim", ellipsize=3, max_width_chars=10), False, False, 0)
-                tile.pack_start(label(value, "value", ellipsize=3, max_width_chars=10), False, False, 0)
-                grid.attach(tile, index % 2, index // 2, 1, 1)
+                grid.attach(tile(title, value, value_css="value"), index % 2, index // 2, 1, 1)
             self.overview.pack_start(grid, False, False, 0)
             info = row.get("info")
             if info:
@@ -151,12 +146,7 @@ class DetailsPanel(Gtk.Box):
         ]
         grid = Gtk.Grid(column_spacing=10, row_spacing=10, column_homogeneous=True)
         for index, (title, value) in enumerate(data):
-            tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-            tile.get_style_context().add_class("tile")
-            tile.set_hexpand(True)
-            tile.pack_start(label(title, "dim", ellipsize=3), False, False, 0)
-            tile.pack_start(label(str(value), "value", ellipsize=3), False, False, 0)
-            grid.attach(tile, index % 2, index // 2, 1, 1)
+            grid.attach(tile(title, value, value_css="value"), index % 2, index // 2, 1, 1)
         self.overview.pack_start(grid, False, False, 0)
 
         self.live_label = label("…", "dim")
@@ -169,8 +159,7 @@ class DetailsPanel(Gtk.Box):
 
     def _build_lookup(self, row):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        button = icon_button("system-search-symbolic", tr("details.lookup"),
-                             lambda: self.lookup(row), text=tr("details.lookup"))
+        button = text_button("system-search-symbolic", tr("details.lookup"), lambda: self.lookup(row))
         box.pack_start(button, False, False, 0)
         self.lookup_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         box.pack_start(self.lookup_box, False, False, 0)
@@ -226,18 +215,16 @@ class DetailsPanel(Gtk.Box):
             self.lookup_box.show_all()
 
         def work():
-            found = online.lookup(row)
+            try:
+                found = online.lookup(row)
+            finally:
+                self._lookup_busy = False
             if not self.window.autoweb and not found:
                 return []
             return found
 
         self._lookup_busy = True
-
-        def finish(found):
-            self._lookup_busy = False
-            done(found)
-
-        self.window.bg(work, finish, quiet=True)
+        self.window.bg(work, done, quiet=True)
 
     def _build_ports(self, row):
         ports = re.findall(r"(\d+)/(tcp|udp)", row.get("ports") or "")
@@ -309,9 +296,10 @@ class DetailsPanel(Gtk.Box):
         if self._tick_busy:
             return
         self._tick_busy = True
+
         def done(values):
             self._tick_busy = False
-            if self.row is not row or not self.chart:
+            if not values or self.row is not row or not self.chart:
                 return
             memory, cpu = values
             delta = max(0.0, cpu - self.history[-1][1]) if self.history else 0.0
@@ -319,7 +307,13 @@ class DetailsPanel(Gtk.Box):
             self.live_label.set_text(f"{tr('common.memory')} {human(memory)} · {tr('common.cpu')} "
                                      f"{bidi(f'{num(round(delta / 3 * 100, 1))}%')}")
             self.chart.queue_draw()
-        self.window.bg(lambda: scan_servers.usage(row), done, quiet=True)
+        def work():
+            try:
+                return scan_servers.usage(row)
+            finally:
+                self._tick_busy = False
+
+        self.window.bg(work, done, quiet=True)
 
     def _draw_chart(self, widget, cr):
         width = widget.get_allocated_width()

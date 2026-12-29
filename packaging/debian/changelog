@@ -1,3 +1,18 @@
+rasid (7.0.2-1) unstable; urgency=medium
+
+  * Add an error log with a viewer, copy, save and clear, plus Python, thread
+    and GTK warning capture, so a report can be sent instead of guessed.
+  * Add an update check against GitHub releases with the matching package for
+    the running distribution, from the header bar and the settings page.
+  * Fix a refresh dropped while another scan was running, which left removed
+    packages in the list.
+  * Fix a stuck lookup or chart tick after one failed network call.
+  * Fix the auto refresh skipping the dashboard, clipped detail tiles, tiles
+    overflowing a narrow window, colliding header titles, blank maintenance
+    tabs and the reversed digits list.
+
+ -- عبدالرحمن بشير <abdookrm@users.noreply.github.com>  Mon, 29 Dec 2026 15:00:00 +0000
+
 rasid (7.0.1-1) unstable; urgency=medium
 
   * Faster interface: package ownership queries run in parallel, the desktop

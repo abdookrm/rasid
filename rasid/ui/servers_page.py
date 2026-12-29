@@ -16,6 +16,7 @@ class ServersPage(Gtk.Box):
     def __init__(self, window):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self.window = window
+        self._rerun = False
         self.table = DataTable([tr("common.name"), tr("common.source"), tr("common.state"),
                                 tr("common.boot"), tr("common.ports")], window.show_details,
                                widths=[0, 110, 80, 80, 220])
@@ -65,6 +66,7 @@ class ServersPage(Gtk.Box):
     # ------------------------------------------------------------------ data
     def refresh(self, root=False):
         if "servers" in self.window._jobs:
+            self._rerun = self._rerun or root
             return
         self.table.status.set_text(tr("common.scanning"))
         def work():
@@ -85,6 +87,9 @@ class ServersPage(Gtk.Box):
             else:
                 self.empty_hint.set_text(tr("servers.empty"))
             self.window.dashboard.mark_dirty()
+            if self._rerun:
+                pending, self._rerun = self._rerun, False
+                self.refresh(root=bool(pending))
         self.window.bg(work, done, key="servers")
 
     def _filter_fn(self):

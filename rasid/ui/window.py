@@ -4,10 +4,12 @@ import os
 import subprocess
 import sys
 import threading
+import time
+import traceback
 
-from gi.repository import Gdk, GLib, Gtk
+from gi.repository import Gdk, Gio, GLib, Gtk
 
-from .. import VERSION, state
+from .. import VERSION, errorlog, state, update
 from ..i18n import direction, tr
 from ..platform import platform
 from ..runners import bidi
@@ -18,7 +20,7 @@ from .details import DetailsPanel
 from .maintenance import MaintenancePage
 from .servers_page import ServersPage
 from .settings import SettingsPage, restart_app
-from .widgets import Toast, has_icon, icon_button, label, safe_image
+from .widgets import Toast, has_icon, icon_button, label, safe_image, text_button
 
 WIDE, MID = 1200, 1000
 
@@ -56,6 +58,8 @@ class MainWindow(Gtk.Window):
         self.details = DetailsPanel(self, on_close=lambda: self.show_detail_page(False))
 
         self.pages = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        self.pages.connect("notify::visible-child-name",
+                           lambda *_a: errorlog.set_page(self.pages.get_visible_child_name()))
         self.pages.add_titled(self.dashboard, "dashboard", tr("nav.dashboard"))
         self.pages.add_titled(self.apps, "apps", tr("nav.apps"))
         self.pages.add_titled(self.servers, "servers", tr("nav.servers"))
@@ -85,7 +89,7 @@ class MainWindow(Gtk.Window):
         self.back_button.hide()
         self._headerbar()
 
-        self.connect("size-allocate", lambda *_a: self._responsive())
+        self.connect("size-allocate", self._on_allocate)
         self.connect("destroy", lambda *_a: self._save_state())
         self.connect("key-press-event", self._on_key)
         GLib.timeout_add_seconds(3, self._tick)
@@ -96,6 +100,7 @@ class MainWindow(Gtk.Window):
         self.dashboard.refresh()
         self.apps.refresh()
         self.servers.refresh()
+        GLib.timeout_add_seconds(8, self._update_on_start)
 
     # ---------------------------------------------------------------- chrome
     def _headerbar(self):
@@ -138,6 +143,9 @@ class MainWindow(Gtk.Window):
                              text=tr("action.search"))
         bar.pack_end(search)
         bar.pack_end(icon_button("help-about-symbolic", tr("help.title"), self.help, text="?"))
+        self.update_button = icon_button("software-update-available-symbolic", tr("update.check"),
+                                         self.check_updates, text=tr("update.check"))
+        bar.pack_end(self.update_button)
         bar.show_all()
 
     def _page_button(self):
@@ -145,7 +153,7 @@ class MainWindow(Gtk.Window):
         button = Gtk.Button()
         button.set_relief(Gtk.ReliefStyle.NONE)
         content = Gtk.Box(spacing=6)
-        self.page_label = Gtk.Label()
+        self.page_label = Gtk.Label(ellipsize=3, max_width_chars=12)
         content.pack_start(self.page_label, False, False, 0)
         content.pack_start(Gtk.Image.new_from_icon_name("pan-down-symbolic", Gtk.IconSize.BUTTON),
                            False, False, 0)
@@ -237,11 +245,27 @@ class MainWindow(Gtk.Window):
             parent.remove(self.details)
         if where == "paned":
             self.paned.pack2(self.details, False, False)
-            self.paned.set_position(max(420, self.get_allocated_width() - 330))
+            self._paned_position()
             self.details.show_all()
         elif where == "stack":
             self.root.add_named(self.details, "detail")
             self.details.show_all()
+
+    def _on_allocate(self, *_args):
+        self._responsive()
+        if self.details.get_parent() is self.paned:
+            self._paned_position()
+
+    def _paned_position(self):
+        """A position wider than the paned draws a negative separator, so clamp it.
+
+        A position the user dragged stays where it is; only invalid ones move.
+        """
+        width = self.get_allocated_width() or self.get_default_size()[0]
+        limit = max(320, width - 260)
+        current = self.paned.get_position()
+        if current <= 0 or current > limit:
+            self.paned.set_position(min(max(360, width - 330), limit))
 
     def show_details(self, row):
         self.details.show(row)
@@ -306,15 +330,22 @@ class MainWindow(Gtk.Window):
                 print(f"rasid: {error}", file=sys.stderr)
             return False
 
+        started = time.monotonic()
+
         def job():
             try:
                 result = work()
             except Exception as error:  # surfaced as a toast, never as a traceback
+                errorlog.record("error", f"background job {key or work.__name__} failed: {error}",
+                                traceback.format_exc())
                 if not quiet:
                     message = tr("toast.scan_failed", error=str(error))
                     GLib.idle_add(lambda text=message: self.toast.show(text) and False)
                 GLib.idle_add(lambda: finish(None, True))
                 return
+            spent = time.monotonic() - started
+            if spent > 3:
+                errorlog.record("info", f"background job {key or work.__name__} took {spent:.1f}s")
             GLib.idle_add(lambda: finish(result))
         threading.Thread(target=job, daemon=True).start()
         return True
@@ -324,13 +355,13 @@ class MainWindow(Gtk.Window):
         return True
 
     def _auto_refresh(self):
-        """Refresh the page the user is looking at, and never while hidden."""
+        """Refresh what the visible page shows, and never while hidden."""
         if self.is_active() and not self._jobs:
             page = self.pages.get_visible_child_name()
-            if page == "servers" and self.platform.services.key != "none":
+            if page in ("servers", "dashboard") and self.platform.services.key != "none":
                 self.servers.refresh()
-            elif page == "apps":
-                self.apps.refresh()
+            if page in ("apps", "dashboard"):
+                self.apps.refresh(quiet=True)
         GLib.timeout_add_seconds(int(state.get("refresh", 20)), self._auto_refresh)
         return False
 
@@ -386,6 +417,78 @@ class MainWindow(Gtk.Window):
     def ask_restart(self):
         if dialogs.message(self, tr("settings.restart_hint"), ask=True, ok=tr("action.ok")):
             restart_app()
+
+    def _update_on_start(self):
+        self.check_updates(silent=True)
+        return False
+
+    def check_updates(self, silent=False):
+        """Ask GitHub for the latest release; never blocks and never raises."""
+        if "update" in self._jobs:
+            return
+        self.update_button.set_sensitive(False)
+
+        def work():
+            return update.check(VERSION)
+
+        def done(result):
+            self.update_button.set_sensitive(True)
+            status = result.get("status")
+            if status == "error":
+                errorlog.record("warning", f"update check failed: {result.get('error')}")
+                self.settings.set_update_state(tr("update.failed"))
+                if not silent:
+                    self.toast.show(tr("update.failed"))
+                return
+            latest = result.get("latest") or {}
+            if status == "current":
+                self.settings.set_update_state(tr("update.current", version=VERSION))
+                if not silent:
+                    self.toast.show(tr("update.current", version=VERSION))
+                return
+            self.settings.set_update_state(tr("update.available", version=latest.get("version", ""),
+                                              current=VERSION))
+            self._offer_update(latest)
+
+        self.bg(work, done, quiet=True, key="update")
+
+    def _offer_update(self, latest):
+        dialog = Gtk.Dialog(title=tr("update.title"), transient_for=self, modal=True)
+        dialog.set_default_size(620, 460)
+        dialog.add_button(tr("action.close"), Gtk.ResponseType.CLOSE)
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, border_width=14)
+        content.set_vexpand(True)
+        content.pack_start(label(tr("update.available", version=latest.get("version", ""),
+                                    current=VERSION), "title", wrap=True, max_width_chars=60), False, False, 0)
+        notes = Gtk.TextView(editable=False, wrap_mode=Gtk.WrapMode.WORD_CHAR, monospace=False)
+        notes.set_left_margin(8)
+        notes.set_top_margin(6)
+        notes.get_buffer().set_text(update.plain_notes(latest.get("notes")) or tr("update.no_notes"))
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.add(notes)
+        content.pack_start(scroll, True, True, 0)
+        buttons = Gtk.Box(spacing=8)
+        buttons.pack_start(text_button("web-browser-symbolic", tr("update.page"),
+                                       lambda: self._open_uri(latest.get("url"))), False, False, 0)
+        asset = update.asset_for(latest.get("assets") or [], self.platform.family)
+        if asset:
+            buttons.pack_start(text_button("document-save-symbolic",
+                                           tr("update.download", name=asset["name"]),
+                                           lambda: self._open_uri(asset["url"])), False, False, 0)
+        content.pack_start(buttons, False, False, 0)
+        dialog.get_content_area().add(content)
+        dialog.show_all()
+        dialog.run()
+        dialog.destroy()
+
+    @staticmethod
+    def _open_uri(url):
+        if url:
+            try:
+                Gio.AppInfo.launch_default_for_uri(url, None)
+            except GLib.Error as error:
+                errorlog.record("warning", f"cannot open {url}: {error.message}")
 
     def help(self):
         text = "\n\n".join([tr("help.intro"), tr("help.shortcuts"), tr("help.privacy")])

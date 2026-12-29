@@ -5,10 +5,11 @@ import sys
 
 from gi.repository import Gtk
 
-from .. import VERSION, i18n, state
+from .. import VERSION, errorlog, i18n, state
 from ..platform import platform
 from ..runners import bidi
-from .widgets import label, load_css
+from . import dialogs
+from .widgets import label, load_css, text_button
 
 
 class SettingsPage(Gtk.Box):
@@ -50,8 +51,8 @@ class SettingsPage(Gtk.Box):
         row += 1
         appearance.attach(label(i18n.tr("settings.digits")), 0, row, 1, 1)
         self.digits = Gtk.ComboBoxText()
-        self.digits.append("latin", i18n.tr("settings.digits_latin"))
-        self.digits.append("arabic", i18n.tr("settings.digits_arabic"))
+        self.digits.append("latin", bidi(i18n.tr("settings.digits_latin")))
+        self.digits.append("arabic", bidi(i18n.tr("settings.digits_arabic")))
         self.digits.set_active_id(state.get("digits", "latin"))
         self.digits.connect("changed", lambda *_: self.change_digits())
         appearance.attach(self.digits, 1, row, 1, 1)
@@ -80,22 +81,49 @@ class SettingsPage(Gtk.Box):
         appearance.attach(label(i18n.tr("settings.autoweb_hint"), "dim", wrap=True, max_width_chars=52),
                           0, row, 2, 1)
 
-        box.pack_start(self._card(i18n.tr("settings.title"), appearance), False, False, 0)
+        box.pack_start(self._card(i18n.tr("settings.appearance"), appearance), False, False, 0)
 
         # platform --------------------------------------------------------
         summary = platform().summary()
         grid = Gtk.Grid(column_spacing=18, row_spacing=8)
         for index, (key, value) in enumerate(summary.items()):
-            grid.attach(label(key.replace("_", " ").capitalize(), "dim"), 0, index, 1, 1)
-            grid.attach(label(bidi(value), "mono"), 1, index, 1, 1)
+            grid.attach(label(i18n.tr("platform." + key), "dim"), 0, index, 1, 1)
+            grid.attach(label(bidi(value), "mono", wrap=True, max_width_chars=40), 1, index, 1, 1)
         box.pack_start(self._card(i18n.tr("settings.platform"), grid), False, False, 0)
+
+        # updates ---------------------------------------------------------
+        updates = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.update_state = label(i18n.tr("update.card_hint", version=VERSION), "dim",
+                                  wrap=True, max_width_chars=56)
+        updates.pack_start(self.update_state, False, False, 0)
+        updates.pack_start(self._button("software-update-available-symbolic", i18n.tr("update.check"),
+                                        self.check_updates), False, False, 0)
+        box.pack_start(self._card(i18n.tr("update.card_title"), updates), False, False, 0)
+
+        # error log -------------------------------------------------------
+        logs = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        logs.pack_start(label(i18n.tr("errorlog.hint"), "dim", wrap=True, max_width_chars=56), False, False, 0)
+        buttons = Gtk.Box(spacing=8)
+        buttons.pack_start(self._button("text-x-generic-symbolic", i18n.tr("errorlog.show"), self.show_log),
+                           False, False, 0)
+        buttons.pack_start(self._button("edit-copy-symbolic", i18n.tr("errorlog.copy"), self.copy_log),
+                           False, False, 0)
+        buttons.pack_start(self._button("document-save-symbolic", i18n.tr("errorlog.save"), self.save_log),
+                           False, False, 0)
+        buttons.pack_start(self._button("user-trash-symbolic", i18n.tr("errorlog.clear"), self.clear_log),
+                           False, False, 0)
+        logs.pack_start(buttons, False, False, 0)
+        logs.pack_start(label(errorlog.path(), "mono", wrap=True, max_width_chars=56, selectable=True),
+                        False, False, 0)
+        box.pack_start(self._card(i18n.tr("errorlog.title"), logs), False, False, 0)
 
         # about -----------------------------------------------------------
         about = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         about.pack_start(label(f"{i18n.tr('settings.version')}: {bidi(VERSION)}"), False, False, 0)
         about.pack_start(label(i18n.tr("help.shortcuts"), "dim", wrap=True, max_width_chars=60), False, False, 0)
         buttons = Gtk.Box(spacing=8)
-        buttons.pack_start(self._button("help-browser-symbolic", i18n.tr("help.title"), self.window.help), False, False, 0)
+        buttons.pack_start(self._button("help-browser-symbolic", i18n.tr("help.title"),
+                                        self.window.help), False, False, 0)
         buttons.pack_start(self._button("edit-copy-symbolic", i18n.tr("settings.copy_diag"),
                                         self.copy_diagnostics), False, False, 0)
         buttons.pack_start(self._button("view-refresh-symbolic", i18n.tr("action.refresh"),
@@ -112,10 +140,9 @@ class SettingsPage(Gtk.Box):
         return holder
 
     @staticmethod
+    @staticmethod
     def _button(icon_name, text, callback):
-        from .widgets import icon_button
-
-        return icon_button(icon_name, text, callback, text=text)
+        return text_button(icon_name, text, callback)
 
     # ----------------------------------------------------------------- actions
     def change_language(self):
@@ -146,6 +173,50 @@ class SettingsPage(Gtk.Box):
             return
         state.set("zoom", value)
         self.window.apply_zoom(value)
+
+    def check_updates(self):
+        self.update_state.set_text(i18n.tr("update.checking"))
+        self.window.check_updates()
+
+    def set_update_state(self, text):
+        self.update_state.set_text(text)
+
+    def show_log(self):
+        body = errorlog.text(400)
+        dialog = Gtk.Dialog(title=i18n.tr("errorlog.title"), transient_for=self.window, modal=True)
+        dialog.set_default_size(760, 560)
+        dialog.add_button(i18n.tr("action.close"), Gtk.ResponseType.CLOSE)
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, border_width=12)
+        content.set_vexpand(True)
+        view = Gtk.TextView(editable=False, monospace=True, wrap_mode=Gtk.WrapMode.WORD_CHAR)
+        view.get_buffer().set_text(body or i18n.tr("errorlog.empty"))
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        scroll.add(view)
+        content.pack_start(scroll, True, True, 0)
+        content.pack_start(label(errorlog.path(), "mono", wrap=True, max_width_chars=70, selectable=True),
+                           False, False, 0)
+        dialog.get_content_area().add(content)
+        dialog.show_all()
+        dialog.run()
+        dialog.destroy()
+
+    def copy_log(self):
+        text = errorlog.report()
+        Gtk.Clipboard.get_default(self.window.get_display()).set_text(text, -1)
+        self.window.toast(i18n.tr("toast.copied"))
+
+    def save_log(self):
+        target = errorlog.save()
+        if target.startswith("error: "):
+            dialogs.message(self.window, target)
+        else:
+            self.window.toast(i18n.tr("errorlog.saved", path=target), 6)
+
+    def clear_log(self):
+        if dialogs.message(self.window, i18n.tr("errorlog.confirm"), ask=True, ok=i18n.tr("errorlog.clear")):
+            errorlog.clear()
+            self.window.toast(i18n.tr("errorlog.cleared"))
 
     def copy_diagnostics(self):
         summary = platform().summary()

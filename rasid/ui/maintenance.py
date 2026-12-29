@@ -29,12 +29,30 @@ class BaseTab(Gtk.Box):
         self.listbox = Gtk.ListBox()
         self.listbox.set_selection_mode(Gtk.SelectionMode.NONE)
         self.listbox.get_style_context().add_class("card")
+        self.listbox.connect("add", lambda *_: self._sync_empty())
+        self.listbox.connect("remove", lambda *_: self._sync_empty())
         scroll = Gtk.ScrolledWindow()
         scroll.add(self.listbox)
-        self.pack_start(scroll, True, True, 0)
+        self.empty_label = label(tr(self.placeholder_key), "dim", wrap=True, max_width_chars=44)
+        self.empty_label.set_halign(Gtk.Align.CENTER)
+        self.empty_label.set_valign(Gtk.Align.CENTER)
+        self.empty_label.set_no_show_all(True)
+        self.overlay = Gtk.Overlay()
+        self.overlay.add(scroll)
+        self.overlay.add_overlay(self.empty_label)
+        self.pack_start(self.overlay, True, True, 0)
+        self._sync_empty()
+
+    placeholder_key = "maint.not_checked"
+
+    def _sync_empty(self):
+        """A centred hint instead of a large blank card."""
+        self.empty_label.set_text(tr(self.placeholder_key))
+        self.empty_label.set_visible(not self.listbox.get_children())
 
     def set_summary(self, text):
         self.summary.set_text(text)
+        self.summary.set_visible(bool(str(text).strip()))
 
     def clear(self):
         for child in self.listbox.get_children():
@@ -133,6 +151,8 @@ class UpdatesTab(BaseTab):
 
 class TrashTab(BaseTab):
     """Shared list for leftovers and caches."""
+
+    placeholder_key = "maint.not_scanned"
 
     def __init__(self, window, title, hint, provider):
         super().__init__(window, title)
