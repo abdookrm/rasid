@@ -43,7 +43,7 @@ class DetailsPanel(Gtk.Box):
         self.pack_start(header, False, False, 0)
 
         self.notebook = Gtk.Notebook()
-        self.notebook.set_scrollable(False)
+        self.notebook.set_scrollable(True)
         self.notebook.connect("switch-page", self._on_tab)
         self.pack_start(self.notebook, True, True, 0)
 

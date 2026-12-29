@@ -10,7 +10,7 @@ Homepage: https://github.com/abdookrm/rasid
 Package: rasid
 Architecture: all
 Depends: ${misc:Depends}, python3 (>= 3.9), python3-gi, gir1.2-gtk-3.0
-Recommends: iproute2, policykit-1, flatpak
+Recommends: iproute2, pkexec | policykit-1, flatpak
 Description: Inspect installed apps, local servers and open ports
  Rasid lists applications from every package source, services managed by
  systemd, OpenRC or runit, containers, and the processes that listen on

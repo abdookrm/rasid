@@ -19,13 +19,15 @@ def app_row(name, source, size, date, info, key, icon="package-x-generic", path=
     }
 
 
-def server_row(name, source, running, boot, ports, key, icon="network-server", main=True, scope="system"):
+def server_row(name, source, running, boot, ports, key, icon="network-server", main=True,
+               scope="system", state=""):
     return {
         "kind": SERVER,
         "name": name,
         "source": source,
         "running": running,
         "state": running,
+        "unit_state": state,
         "boot": boot,
         "ports": ports,
         "key": key,
@@ -33,6 +35,25 @@ def server_row(name, source, running, boot, ports, key, icon="network-server", m
         "main": main,
         "scope": scope,
     }
+
+
+UNIT_STATE_KEYS = {
+    "active": "servers.running",
+    "inactive": "servers.stopped",
+    "failed": "servers.state.failed",
+    "activating": "servers.state.activating",
+    "deactivating": "servers.state.deactivating",
+    "reloading": "servers.state.reloading",
+    "masked": "servers.state.masked",
+}
+
+
+def unit_state_key(row):
+    """Locale key for a service row's state cell, so failed units are not just "stopped"."""
+    state = str(row.get("unit_state") or "").lower()
+    if state in UNIT_STATE_KEYS:
+        return UNIT_STATE_KEYS[state]
+    return "servers.running" if row.get("running") else "servers.stopped"
 
 
 def is_app(row):

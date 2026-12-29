@@ -1,3 +1,16 @@
+rasid (7.0.3-1) unstable; urgency=medium
+
+  * Normalise the action log so files upgraded from AppDeck no longer crash
+    the leftovers and history tabs, and stop treating the package manager
+    name as a removed package.
+  * Keep the details notebook tabs scrollable and derive the header
+    breakpoints from the widgets, so tabs never disappear on resize.
+  * Fit the table columns to the window so app names stay readable.
+  * List instantiated systemd units, show the real unit state, and explain
+    why privileged service actions cannot ask for a password.
+
+ -- Abdulkareem <abdookrm@users.noreply.github.com>  Mon, 29 Dec 2026 20:10:00 +0200
+
 rasid (7.0.2-1) unstable; urgency=medium
 
   * Add an error log with a viewer, copy, save and clear, plus Python, thread

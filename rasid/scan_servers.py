@@ -166,7 +166,8 @@ def scan(root=False):
         rows.append(model.server_row(
             name, tr("source.service") + ": " + tr("source.system" if scope == "system" else "source.user"),
             unit["active"], unit["boot"], ports or previous,
-            ("unit", name, "--" + scope), service_icon(name), main, scope))
+            ("unit", name, "--" + scope), service_icon(name), main, scope,
+            state=unit.get("state") or ""))
 
     for engine in ("docker", "podman"):
         if not plat.container or engine != plat.container:
@@ -223,7 +224,8 @@ def details(row):
     path, info = "", []
     if kind == "unit":
         out = run("systemctl", extra, "show", key, "-p",
-                  "Description,FragmentPath,MainPID,MemoryCurrent,ActiveEnterTimestamp")[1]
+                  "Description,FragmentPath,MainPID,MemoryCurrent,ActiveEnterTimestamp,"
+                  "ActiveState,SubState,Result,ExecMainStatus")[1]
         values = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
         path = values.get("FragmentPath", "")
         memory = values.get("MemoryCurrent", "")
@@ -233,6 +235,13 @@ def details(row):
             f"{tr('common.pid')}: {values.get('MainPID', '')}",
             f"{tr('common.since')}: {values.get('ActiveEnterTimestamp', '')}",
         ]
+        active_state = values.get("ActiveState", "")
+        if active_state and active_state != "active":
+            detail = " / ".join(part for part in (active_state, values.get("SubState", "")) if part)
+            info.append(f"{tr('common.state')}: {detail}")
+        result = values.get("Result", "")
+        if result and result != "success":
+            info.append(f"{tr('servers.result')}: {result} ({values.get('ExecMainStatus', '')})")
     elif kind == "box":
         info = [run(extra, "inspect", "-f", "{{.Config.Image}} {{.Created}}", key, timeout=60)[1]]
     elif kind == "proc" and key:

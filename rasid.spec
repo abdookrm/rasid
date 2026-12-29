@@ -1,5 +1,5 @@
 Name:       rasid
-Version:    7.0.2
+Version:    7.0.3
 Release:    1
 Summary:    Inspect installed apps, local servers and open ports
 License:    MIT
@@ -11,7 +11,8 @@ Requires:   python3
 Requires:   python3-gobject
 Requires:   gtk3
 Recommends: iproute
-Recommends: polkit
+# pkexec from polkit is the only way a desktop session can ask for a password
+Requires:   polkit
 Recommends: flatpak
 
 %description

@@ -70,10 +70,36 @@ def _migrate(legacy):
     if isinstance(legacy.get("groups"), dict):
         mapped["groups"] = legacy["groups"]
     if isinstance(legacy.get("log"), list):
-        mapped["log"] = legacy["log"]
+        mapped["log"] = _normalise_log(legacy["log"])
     if isinstance(legacy.get("auto_web"), bool):
         mapped["autoweb"] = legacy["auto_web"]
     return mapped
+
+
+def _normalise_log(entries):
+    """Action log entries as {"t","cmd","root","label"}.
+
+    AppDeck stored one bare command list per entry, so a file upgraded from it
+    mixes shapes; anything that is not a usable command is dropped.
+    """
+    clean = []
+    for item in entries or []:
+        if isinstance(item, dict):
+            cmd = item.get("cmd")
+            entry = {"t": str(item.get("t") or ""), "root": bool(item.get("root")),
+                     "label": str(item.get("label") or "")}
+        else:
+            cmd, entry = item, {"t": "", "root": False, "label": ""}
+        if isinstance(cmd, str):
+            cmd = cmd.split()
+        if not isinstance(cmd, (list, tuple)):
+            continue
+        parts = [str(part) for part in cmd if str(part).strip()]
+        if not parts:
+            continue
+        entry["cmd"] = parts
+        clean.append(entry)
+    return clean
 
 
 def load():
@@ -81,10 +107,15 @@ def load():
     with _lock:
         if _data is None:
             data = dict(DEFAULTS)
+            migrated = False
             if os.path.exists(CONFIG):
                 data.update(_read(CONFIG))
             elif os.path.exists(LEGACY):
                 data.update(_migrate(_read(LEGACY)))
+                migrated = True
+            clean = _normalise_log(data.get("log"))
+            if migrated or clean != data.get("log"):
+                data["log"] = clean
                 _write(CONFIG, data)
             _data = data
         return _data
@@ -125,9 +156,14 @@ def write_cache(data):
         _write(CACHE, data)
 
 
+def action_log():
+    """Normalised action log, safe for files written by older releases."""
+    return _normalise_log(load().get("log"))
+
+
 def add_history(commands):
     """Remember applied commands so the removal history can offer a reinstall."""
-    log = list(load().get("log") or [])
+    log = action_log()
     today = __import__("time").strftime("%Y-%m-%d")
     for entry in commands:
         log.append({"t": today, "cmd": entry["cmd"], "root": bool(entry.get("root")), "label": entry.get("label", "")})

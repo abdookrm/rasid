@@ -243,14 +243,14 @@ class HistoryTab(BaseTab):
 
     def scan(self):
         self.clear()
-        log = [item for item in state.get("log") or []
-               if any(word in " ".join(item.get("cmd") or []) for word in ("remove", "uninstall", "del"))]
+        log = [item for item in state.action_log()
+               if any(word in " ".join(item["cmd"]) for word in ("remove", "uninstall", "del"))]
         self.set_summary(num(len(log)))
         if not log:
             self.empty()
             return
         for item in reversed(log[-80:]):
-            cmd = item.get("cmd") or []
+            cmd = item["cmd"]
             line = Gtk.Box(spacing=8)
             line.set_border_width(6)
             line.pack_start(label(f"{item.get('t', '')}  {' '.join(cmd)}",

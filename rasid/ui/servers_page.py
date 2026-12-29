@@ -2,7 +2,7 @@
 
 from gi.repository import Gtk
 
-from .. import actions, scan_servers
+from .. import actions, model, scan_servers
 from ..i18n import tr
 from . import dialogs
 from .widgets import DataTable, icon_button, label, page_header
@@ -72,8 +72,7 @@ class ServersPage(Gtk.Box):
         def work():
             rows = scan_servers.scan(root)
             for row in rows:
-                row["cells"] = [row["name"], row["source"],
-                                tr("servers.running") if row["running"] else tr("servers.stopped"),
+                row["cells"] = [row["name"], row["source"], tr(model.unit_state_key(row)),
                                 row["boot"] or "—", row["ports"] or "—"]
             return rows
         def done(rows):
@@ -112,6 +111,8 @@ class ServersPage(Gtk.Box):
         commands, pids = actions.service_commands(verb, rows)
         if not (commands or pids):
             return dialogs.message(self.window, tr("dialogs.protected"))
+        if any(entry.get("root") for entry in commands) and not self.window.platform.can_elevate():
+            return dialogs.message(self.window, tr("dialogs.no_privilege"))
         names = "\n".join(row["name"] for row in rows)
         if len(rows) > 1 or pids:
             if not dialogs.message(self.window, tr("dialogs.confirm", verb=verb) + "\n" + names, ask=True):

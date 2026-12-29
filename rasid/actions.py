@@ -74,12 +74,32 @@ def plan_removal(rows):
 
 # --------------------------------------------------------------- execution
 
+PRIVILEGE_FAILURES = ("a terminal is required", "a password is required", "no tty present",
+                      "must have a tty", "incorrect password", "not in the sudoers",
+                      "not authorized", "no authentication agent", "dismissed",
+                      "authentication failure")
+
+
+def privilege_hint(plat=None):
+    """Localised reason when a privileged command cannot run in this session."""
+    plat = plat or platform()
+    if not plat.can_elevate():
+        return tr("dialogs.no_privilege")
+    if not plat.elevation_works():
+        return tr("dialogs.privilege_locked")
+    return ""
+
+
 def execute(entries, timeout=1800):
     plat = platform()
     results = []
     for entry in entries:
         argv = plat.elevate(*entry["cmd"]) if entry.get("root") else entry["cmd"]
         code, out = run(*argv, timeout=timeout)
+        if code and entry.get("root") and any(token in out.lower() for token in PRIVILEGE_FAILURES):
+            hint = privilege_hint(plat)
+            if hint:
+                out = f"{out.strip()}\n{hint}".strip()
         results.append({"entry": entry, "code": code, "out": out})
     return results
 
@@ -179,17 +199,20 @@ def app_paths(name):
     return [path for path in paths if os.path.isdir(path)]
 
 
+REMOVE_VERBS = ("remove", "uninstall", "del", "rm")
+
+
 def removed_names():
+    """Package names from removal commands: the tokens after the verb, not the manager."""
     removed = set()
-    for item in state.get("log") or []:
-        cmd = item.get("cmd") or []
-        if not cmd:
+    for item in state.action_log():
+        cmd = item["cmd"]
+        verb = next((index for index, token in enumerate(cmd) if token in REMOVE_VERBS), None)
+        if verb is None:
             continue
-        joined = " ".join(cmd)
-        if any(word in joined for word in ("remove", "uninstall", "del", "rm")):
-            for token in cmd:
-                if not token.startswith("-") and token not in ("remove", "uninstall", "rm", "del"):
-                    removed.add(token)
+        for token in cmd[verb + 1:]:
+            if not token.startswith("-") and token not in REMOVE_VERBS:
+                removed.add(token)
     return removed
 
 

@@ -232,5 +232,12 @@
   "errorlog.empty": "Le journal est vide.",
   "errorlog.saved": "Rapport enregistré dans {path}",
   "errorlog.cleared": "Journal effacé.",
-  "errorlog.confirm": "Effacer le journal des erreurs ? Action irréversible."
+  "errorlog.confirm": "Effacer le journal des erreurs ? Action irréversible.",
+  "dialogs.privilege_locked": "Rasid ne peut pas demander de mot de passe ici. Installez polkit (pkexec) ou autorisez sudo sans mot de passe pour ces commandes.",
+  "servers.state.failed": "Échec",
+  "servers.state.activating": "Démarrage",
+  "servers.state.deactivating": "Arrêt",
+  "servers.state.reloading": "Rechargement",
+  "servers.state.masked": "Masqué",
+  "servers.result": "Résultat"
 }

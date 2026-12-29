@@ -232,5 +232,12 @@
   "errorlog.empty": "The log is empty.",
   "errorlog.saved": "Report saved to {path}",
   "errorlog.cleared": "Log cleared.",
-  "errorlog.confirm": "Clear the error log? This cannot be undone."
+  "errorlog.confirm": "Clear the error log? This cannot be undone.",
+  "dialogs.privilege_locked": "Rasid cannot ask for a password from here. Install polkit (pkexec), or allow passwordless sudo for these commands.",
+  "servers.state.failed": "Failed",
+  "servers.state.activating": "Starting",
+  "servers.state.deactivating": "Stopping",
+  "servers.state.reloading": "Reloading",
+  "servers.state.masked": "Masked",
+  "servers.result": "Result"
 }

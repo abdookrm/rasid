@@ -232,5 +232,12 @@
   "errorlog.empty": "Das Protokoll ist leer.",
   "errorlog.saved": "Bericht gespeichert unter {path}",
   "errorlog.cleared": "Protokoll geleert.",
-  "errorlog.confirm": "Fehlerprotokoll leeren? Das lässt sich nicht rückgängig machen."
+  "errorlog.confirm": "Fehlerprotokoll leeren? Das lässt sich nicht rückgängig machen.",
+  "dialogs.privilege_locked": "Rasid kann von hier kein Passwort anfordern. Installiere polkit (pkexec) oder erlaube sudo ohne Passwort für diese Befehle.",
+  "servers.state.failed": "Fehlgeschlagen",
+  "servers.state.activating": "Wird gestartet",
+  "servers.state.deactivating": "Wird gestoppt",
+  "servers.state.reloading": "Wird neu geladen",
+  "servers.state.masked": "Maskiert",
+  "servers.result": "Ergebnis"
 }

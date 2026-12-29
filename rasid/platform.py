@@ -514,6 +514,7 @@ class Systemd(ServiceManager):
 
     def units(self, scope_cache=None):
         out = []
+        seen = set()
         for scope in ("system", "user"):
             flag = "--" + scope
             active = {}
@@ -521,15 +522,24 @@ class Systemd(ServiceManager):
                               "--all", "--plain", "--no-legend"):
                 parts = line.split()
                 if len(parts) > 2:
-                    active[parts[0]] = parts[2]
+                    active[parts[0]] = (parts[2], parts[3] if len(parts) > 3 else "")
             for line in lines("systemctl", flag, "list-unit-files", "--type=service", "--no-legend"):
                 parts = line.split()
                 if not parts or "@." in parts[0]:
                     continue
                 name = parts[0]
                 boot = parts[1] if len(parts) > 1 else ""
-                out.append({"name": name, "scope": scope,
-                            "active": active.get(name) == "active", "boot": boot})
+                state, sub = active.get(name, ("inactive", ""))
+                seen.add((scope, name))
+                out.append({"name": name, "scope": scope, "active": state == "active",
+                            "state": state, "sub": sub, "boot": boot})
+            # instantiated units (getty@tty1, user@1000) only exist in list-units
+            for name, (state, sub) in active.items():
+                if "@." in name or (scope, name) in seen:
+                    continue
+                seen.add((scope, name))
+                out.append({"name": name, "scope": scope, "active": state == "active",
+                            "state": state, "sub": sub, "boot": ""})
         return out
 
     def commands(self, verb, names, scope="--system"):
@@ -539,12 +549,14 @@ class Systemd(ServiceManager):
         return run("journalctl", scope, "-u", name, "-n", "200", "--no-pager", timeout=30)[1]
 
     def failed(self):
+        """Failed units, read from the output even when systemctl exits non-zero."""
         found = set()
         for scope in ("--system", "--user"):
-            for line in lines("systemctl", scope, "--failed", "--plain", "--no-legend"):
-                name = line.split()[0] if line.split() else ""
-                if name:
-                    found.add(name)
+            _code, out = run("systemctl", scope, "--failed", "--plain", "--no-legend")
+            for line in out.splitlines():
+                parts = line.split()
+                if parts and "." in parts[0] and not parts[0].isdigit():
+                    found.add(parts[0])
         return found
 
 
@@ -659,6 +671,7 @@ class Platform:
         self.services = detect_services()
         self.ports_tool = "ss" if which("ss") else "netstat" if which("netstat") else "proc"
         self.privilege = "pkexec" if which("pkexec") else "sudo" if which("sudo") else ""
+        self._elevation_ok = None
         self.container = "docker" if which("docker") else "podman" if which("podman") else ""
 
     # A command list that runs with elevated rights when the tool exists.
@@ -669,6 +682,22 @@ class Platform:
 
     def can_elevate(self):
         return bool(self.privilege)
+
+    def elevation_works(self):
+        """Whether a privileged command can run without an interactive terminal.
+
+        pkexec asks through the desktop's polkit agent, so it always can; sudo
+        needs a tty unless it is passwordless, which is the usual reason
+        service and package actions silently fail on a desktop install.
+        """
+        if self._elevation_ok is None:
+            if self.privilege == "pkexec":
+                self._elevation_ok = True
+            elif self.privilege == "sudo":
+                self._elevation_ok = run("sudo", "-n", "true", timeout=15)[0] == 0
+            else:
+                self._elevation_ok = False
+        return self._elevation_ok
 
     def summary(self):
         return {

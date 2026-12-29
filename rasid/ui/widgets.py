@@ -13,6 +13,7 @@ from gi.repository import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 
 from ..i18n import is_rtl, num, tr  # noqa: E402
 from ..runners import bidi, human  # noqa: E402
+from .layout import NAME_MIN_WIDTH, fitted_widths  # noqa: E402
 
 COLORS = [(0.21, 0.52, 0.89), (0.18, 0.70, 0.49), (0.95, 0.61, 0.07),
           (0.55, 0.36, 0.75), (0.85, 0.20, 0.25), (0.05, 0.62, 0.66)]
@@ -318,6 +319,8 @@ class DataTable(Gtk.Box):
         self._pending = []
         self.columns = columns
         self.widths = list(widths)
+        self._manual_widths = False
+        self._fitting = False
         self.extra = 2 if size_column else 0
         self.store = Gtk.ListStore(bool, GdkPixbuf.Pixbuf, *([str] * len(columns)),
                                    float, float, int)
@@ -345,7 +348,7 @@ class DataTable(Gtk.Box):
                 view_column.pack_start(text_cell, True)
                 view_column.add_attribute(text_cell, "text", index + 2)
                 view_column.set_expand(True)
-                view_column.set_min_width(120)
+                view_column.set_min_width(NAME_MIN_WIDTH)
             else:
                 cell = Gtk.CellRendererText(ellipsize=3)
                 cell.set_property("ypad", 6)
@@ -353,6 +356,7 @@ class DataTable(Gtk.Box):
                 view_column = Gtk.TreeViewColumn(title, cell, text=index + 2)
                 view_column.set_sizing(Gtk.TreeViewColumnSizing.FIXED)
                 view_column.set_fixed_width(self.widths[index] if index < len(self.widths) else 100)
+                view_column.connect("notify::fixed-width", self._on_column_resized)
             view_column.set_resizable(True)
             if index == len(columns) - 1 and self.extra:
                 view_column.set_sort_column_id(len(columns) + 3)
@@ -364,6 +368,7 @@ class DataTable(Gtk.Box):
 
         self.view.set_has_tooltip(True)
         self.view.connect("query-tooltip", self._tooltip)
+        self.view.connect("size-allocate", self._fit_columns)
         scroller = Gtk.ScrolledWindow()
         scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         scroller.add(self.view)
@@ -371,6 +376,24 @@ class DataTable(Gtk.Box):
         self.status = label("", "dim")
         self.pack_start(self.status, False, False, 0)
         self.view.get_selection().connect("changed", lambda *_a: on_select(self.current()))
+
+    def _on_column_resized(self, *_args):
+        """A width the user dragged wins over the automatic fit."""
+        if not self._fitting:
+            self._manual_widths = True
+
+    def _fit_columns(self, _view, allocation):
+        if self._manual_widths or len(self.widths) < 2:
+            return
+        widths = fitted_widths(self.widths, allocation.width)
+        self._fitting = True
+        try:
+            for index, width in enumerate(widths[1:], start=2):
+                column = self.view.get_column(index)
+                if column is not None and column.get_fixed_width() != width:
+                    column.set_fixed_width(width)
+        finally:
+            self._fitting = False
 
     # -- data -------------------------------------------------------------
     def set_rows(self, rows, filter_fn=None):

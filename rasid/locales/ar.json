@@ -232,5 +232,12 @@
   "errorlog.empty": "السجل فارغ.",
   "errorlog.saved": "حُفظ التقرير في {path}",
   "errorlog.cleared": "مُسح السجل.",
-  "errorlog.confirm": "مسح سجل الأخطاء؟ لا يمكن التراجع."
+  "errorlog.confirm": "مسح سجل الأخطاء؟ لا يمكن التراجع.",
+  "dialogs.privilege_locked": "لا يستطيع راصد طلب كلمة المرور من هنا. ثبّت polkit (pkexec)، أو اسمح لهذه الأوامر بـsudo بلا كلمة مرور.",
+  "servers.state.failed": "فاشلة",
+  "servers.state.activating": "قيد التشغيل",
+  "servers.state.deactivating": "قيد الإيقاف",
+  "servers.state.reloading": "إعادة تحميل",
+  "servers.state.masked": "محجوبة",
+  "servers.result": "النتيجة"
 }

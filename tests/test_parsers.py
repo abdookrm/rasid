@@ -178,3 +178,68 @@ def test_package_owners_queries_each_path_once_and_runs_in_parallel():
     assert owned["/usr/share/applications/a1.desktop"] == "pkg-a1.desktop"
     assert set(owned) == set(paths)
     assert stub.owners([]) == {}
+
+
+SYSTEM_UNITS_OUTPUT = """\
+sshd.service loaded active running OpenSSH server daemon
+cups.service loaded failed failed CUPS Scheduler
+user@1000.service loaded active running User Manager for UID 1000
+getty@tty1.service loaded active running Getty on tty1
+"""
+
+UNIT_FILES_OUTPUT = """\
+sshd.service enabled enabled
+cups.service enabled enabled
+user@.service static -
+"""
+
+
+def _systemd_stub(monkeypatch, units_output=SYSTEM_UNITS_OUTPUT, files_output=UNIT_FILES_OUTPUT):
+    from rasid import platform as platform_module
+
+    def fake_lines(*cmd, timeout=600):
+        if "list-unit-files" in cmd:
+            return files_output.splitlines() if cmd[1] == "--system" else []
+        if "list-units" in cmd:
+            return units_output.splitlines() if cmd[1] == "--system" else []
+        return []
+
+    monkeypatch.setattr(platform_module, "lines", fake_lines)
+    return platform_module.Systemd()
+
+
+def test_systemd_units_keep_state_and_instantiated_units(monkeypatch):
+    units = {unit["name"]: unit for unit in _systemd_stub(monkeypatch).units()}
+    assert units["sshd.service"]["active"] is True
+    assert units["sshd.service"]["state"] == "active"
+    assert units["cups.service"]["active"] is False
+    assert units["cups.service"]["state"] == "failed"
+    assert "user@1000.service" in units, "running instances must not be hidden by the template"
+    assert "getty@tty1.service" in units
+    assert "user@.service" not in units, "the template itself has no state to control"
+
+
+def test_systemd_units_do_not_duplicate_units_across_sources(monkeypatch):
+    names = [unit["name"] for unit in _systemd_stub(monkeypatch).units()]
+    assert names.count("sshd.service") == 1
+
+
+def test_systemd_failed_units_are_read_even_with_a_non_zero_exit(monkeypatch):
+    from rasid import platform as platform_module
+
+    def fake_run(*cmd, timeout=600):
+        if "--failed" in cmd and cmd[1] == "--system":
+            return 1, "cups.service loaded failed failed CUPS Scheduler\n"
+        return 0, ""
+
+    monkeypatch.setattr(platform_module, "run", fake_run)
+    assert platform_module.Systemd().failed() == {"cups.service"}
+
+
+def test_unit_state_key_names_the_real_state():
+    from rasid import model
+
+    assert model.unit_state_key({"unit_state": "failed", "running": False}) == "servers.state.failed"
+    assert model.unit_state_key({"unit_state": "activating", "running": False}) == "servers.state.activating"
+    assert model.unit_state_key({"unit_state": "active", "running": True}) == "servers.running"
+    assert model.unit_state_key({"unit_state": "", "running": False}) == "servers.stopped"

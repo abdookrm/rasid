@@ -232,5 +232,12 @@
   "errorlog.empty": "日志为空。",
   "errorlog.saved": "报告已保存到 {path}",
   "errorlog.cleared": "日志已清除。",
-  "errorlog.confirm": "清除错误日志？此操作不可撤销。"
+  "errorlog.confirm": "清除错误日志？此操作不可撤销。",
+  "dialogs.privilege_locked": "Rasid 无法在此请求密码。请安装 polkit（pkexec），或允许这些命令免密码使用 sudo。",
+  "servers.state.failed": "失败",
+  "servers.state.activating": "正在启动",
+  "servers.state.deactivating": "正在停止",
+  "servers.state.reloading": "正在重新加载",
+  "servers.state.masked": "已屏蔽",
+  "servers.result": "结果"
 }

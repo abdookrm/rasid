@@ -232,5 +232,12 @@
   "errorlog.empty": "El registro está vacío.",
   "errorlog.saved": "Informe guardado en {path}",
   "errorlog.cleared": "Registro borrado.",
-  "errorlog.confirm": "¿Borrar el registro de errores? No se puede deshacer."
+  "errorlog.confirm": "¿Borrar el registro de errores? No se puede deshacer.",
+  "dialogs.privilege_locked": "Rasid no puede pedir una contraseña desde aquí. Instala polkit (pkexec) o permite sudo sin contraseña para estos comandos.",
+  "servers.state.failed": "Fallido",
+  "servers.state.activating": "Iniciando",
+  "servers.state.deactivating": "Deteniendo",
+  "servers.state.reloading": "Recargando",
+  "servers.state.masked": "Enmascarado",
+  "servers.result": "Resultado"
 }

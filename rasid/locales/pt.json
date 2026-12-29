@@ -232,5 +232,12 @@
   "errorlog.empty": "O registo está vazio.",
   "errorlog.saved": "Relatório guardado em {path}",
   "errorlog.cleared": "Registo limpo.",
-  "errorlog.confirm": "Limpar o registo de erros? Não pode ser desfeito."
+  "errorlog.confirm": "Limpar o registo de erros? Não pode ser desfeito.",
+  "dialogs.privilege_locked": "O Rasid não consegue pedir uma palavra-passe daqui. Instale o polkit (pkexec) ou permita sudo sem palavra-passe para estes comandos.",
+  "servers.state.failed": "Falhou",
+  "servers.state.activating": "A iniciar",
+  "servers.state.deactivating": "A parar",
+  "servers.state.reloading": "A recarregar",
+  "servers.state.masked": "Mascarado",
+  "servers.result": "Resultado"
 }

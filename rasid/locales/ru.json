@@ -232,5 +232,12 @@
   "errorlog.empty": "Журнал пуст.",
   "errorlog.saved": "Отчёт сохранён в {path}",
   "errorlog.cleared": "Журнал очищен.",
-  "errorlog.confirm": "Очистить журнал ошибок? Это необратимо."
+  "errorlog.confirm": "Очистить журнал ошибок? Это необратимо.",
+  "dialogs.privilege_locked": "Rasid не может запросить пароль отсюда. Установите polkit (pkexec) или разрешите sudo без пароля для этих команд.",
+  "servers.state.failed": "Сбой",
+  "servers.state.activating": "Запускается",
+  "servers.state.deactivating": "Останавливается",
+  "servers.state.reloading": "Перезагружается",
+  "servers.state.masked": "Замаскирована",
+  "servers.result": "Результат"
 }

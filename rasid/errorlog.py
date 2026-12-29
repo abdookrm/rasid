@@ -177,6 +177,8 @@ def environment():
         facts.append(("distribution", f"{found.name} ({found.family})"))
         facts.append(("package_manager", found.pkg.key))
         facts.append(("service_manager", found.services.label))
+        facts.append(("privilege", found.privilege or "none"))
+        facts.append(("elevation", "ready" if found.elevation_works() else "needs a password"))
     except Exception as error:
         facts.append(("platform", f"unavailable: {error}"))
     return facts

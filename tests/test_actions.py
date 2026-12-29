@@ -135,3 +135,77 @@ def test_search_urls_and_reinstall_list(stub, tmp_path, monkeypatch):
 def test_failures_filters_results(stub):
     results = [{"entry": {}, "code": 0, "out": ""}, {"entry": {}, "code": 1, "out": "boom"}]
     assert actions.failures(results) == [results[1]]
+
+
+def test_removed_names_reads_a_legacy_log(tmp_path, monkeypatch):
+    """A config written by AppDeck stores bare command lists; no crash, no loss."""
+    from rasid import state
+
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"log": [["dnf", "remove", "htop"],
+                                          {"cmd": ["apt", "uninstall", "nano"]}]}), encoding="utf-8")
+    monkeypatch.setattr(state, "CONFIG", str(config))
+    monkeypatch.setattr(state, "_data", None)
+
+    assert actions.removed_names() == {"htop", "nano"}
+
+
+def test_leftovers_survive_a_legacy_log(tmp_path, monkeypatch):
+    from rasid import state
+
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"log": [["dnf", "remove", "htop"]]}), encoding="utf-8")
+    monkeypatch.setattr(state, "CONFIG", str(config))
+    monkeypatch.setattr(state, "_data", None)
+    monkeypatch.setattr(actions, "HOME", str(tmp_path))
+    monkeypatch.setattr(actions, "lines", lambda *a, **k: [])
+
+    assert actions.leftovers([]) == []
+
+
+class PrivilegeStub:
+    def __init__(self, tool="sudo", works=False):
+        self.privilege = tool
+        self.works = works
+
+    def can_elevate(self):
+        return bool(self.privilege)
+
+    def elevation_works(self):
+        return self.works
+
+    def elevate(self, *cmd):
+        return [self.privilege, *cmd]
+
+
+def test_privilege_hint_explains_a_password_prompt(monkeypatch):
+    monkeypatch.setattr(actions, "platform", lambda: PrivilegeStub("sudo", works=False))
+    assert actions.privilege_hint() == actions.tr("dialogs.privilege_locked")
+
+
+def test_privilege_hint_reports_a_missing_tool(monkeypatch):
+    monkeypatch.setattr(actions, "platform", lambda: PrivilegeStub("", works=False))
+    assert actions.privilege_hint() == actions.tr("dialogs.no_privilege")
+
+
+def test_execute_appends_the_hint_when_sudo_has_no_terminal(monkeypatch):
+    monkeypatch.setattr(actions, "platform", lambda: PrivilegeStub("sudo", works=False))
+    monkeypatch.setattr(actions, "run", lambda *cmd, timeout=0: (
+        1, "sudo: a terminal is required to read the password; either use the -S option"))
+    results = actions.execute([{"cmd": ["systemctl", "restart", "sshd"], "root": True}])
+    assert results[0]["code"] == 1
+    assert actions.tr("dialogs.privilege_locked") in results[0]["out"]
+
+
+def test_execute_leaves_unrelated_failures_untouched(monkeypatch):
+    monkeypatch.setattr(actions, "platform", lambda: PrivilegeStub("sudo", works=True))
+    monkeypatch.setattr(actions, "run", lambda *cmd, timeout=0: (1, "Job for sshd.service failed"))
+    results = actions.execute([{"cmd": ["systemctl", "restart", "sshd"], "root": True}])
+    assert results[0]["out"] == "Job for sshd.service failed"
+
+
+def test_execute_does_not_decorate_unprivileged_commands(monkeypatch):
+    monkeypatch.setattr(actions, "platform", lambda: PrivilegeStub("sudo", works=False))
+    monkeypatch.setattr(actions, "run", lambda *cmd, timeout=0: (1, "no tty present"))
+    results = actions.execute([{"cmd": ["flatpak", "run", "x"], "root": False}])
+    assert results[0]["out"] == "no tty present"

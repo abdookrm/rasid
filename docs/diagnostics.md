@@ -44,9 +44,9 @@ Traceback (most recent call last):
 التقرير يبدأ ببيانات النظام قبل السجل:
 
 ```text
-Rasid 7.0.2 report
+Rasid 7.0.3 report
 ========================================
-rasid: 7.0.2
+rasid: 7.0.3
 python: 3.12.3
 system: Linux 6.8.0
 machine: x86_64
@@ -62,7 +62,11 @@ gtk: PyGObject 3.50 / GTK 3.24.41
 distribution: Fedora Linux 41 (fedora)
 package_manager: dnf
 service_manager: systemd
+privilege: pkexec
+elevation: ready
 ```
+
+سطرا `privilege` و`elevation` يوضحان سبب فشل أوامر الخدمات والحزم: `pkexec` يطلب كلمة المرور من نافذة النظام، أما `sudo` فيحتاج طرفية، فإن لم يكن بلا كلمة مرور ظهر `elevation: needs a password` وفشل كل أمر يحتاج تصعيدًا برسالة تشرح الحل.
 
 لا يحتوي التقرير أسماء حزمك ولا مسارات ملفاتك ولا ملاحظاتك: فقط بيانات النظام وسجل الأحداث.
 

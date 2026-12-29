@@ -211,9 +211,29 @@ class MainWindow(Gtk.Window):
             self.pages.set_visible_child_name(row.page)
 
     # ------------------------------------------------------------- responsive
+    def _header_need(self):
+        """Width the header needs for the switcher and its buttons at the current font scale.
+
+        Fixed breakpoints clip the switcher to nothing on a large interface scale,
+        so the thresholds follow the widgets' own preferred widths instead.
+        """
+        try:
+            need = self.switcher.get_preferred_width()[1]
+            for child in self.bar.get_children():
+                if child in (self.switcher, self.title_label, self.page_button):
+                    continue
+                if child.get_visible():
+                    need += child.get_preferred_width()[1]
+        except (AttributeError, TypeError):
+            return 0
+        return need + 24 if need > 24 else 0
+
     def _responsive(self):
         width = self.get_allocated_width()
-        mode = "wide" if width >= WIDE else "mid" if width >= MID else "narrow"
+        need = self._header_need()
+        mid = max(MID, need) if need else MID
+        wide = max(WIDE, mid + 220) if need else WIDE
+        mode = "wide" if width >= wide else "mid" if width >= mid else "narrow"
         if mode == self.mode:
             return
         self.mode = mode
