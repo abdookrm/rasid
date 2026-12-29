@@ -89,8 +89,35 @@ xvfb-run -a --server-args="-screen 0 1700x1000x24" /usr/bin/python3 tools/shots.
 ## الإصدار والنشر
 
 - `.github/workflows/ci.yml`: pyflakes + pytest على 3.10/3.12، وفحص إقلاع Xvfb، ولقطات كأثر.
-- `.github/workflows/release.yml`: عند وسم `v*` يبني tar.gz + RPM (حاوية fedora) + DEB، وينشر مع `SHA256SUMS`.
+- `.github/workflows/release.yml`: عند وسم `v*` أو `workflow_dispatch` مع `tag`، يبني RPM وDEB، ثم ينشر tar.gz وRPM وDEB و`SHA256SUMS` مع `release-notes/<version>.md` إن وُجد.
+- `publish` يتخطى النشر إذا كان الإصدار موجودًا (`gh release view`)، فلا يطمس أصولًا منشورة يدويًا.
 - `publish.sh` ينشئ المستودع فقط؛ لا يستخدمه الوكيل بلا طلب صريح.
+
+### إصدار جديد — الخطوات
+
+```bash
+# 1. ارفع الإصدار في rasid/__init__.py وrasid.spec وdebian/changelog وPKGBUILD وREADME وrelease-notes/<v>.md
+sh scripts/check-release.sh && python3 -m pytest tests -q && python3 -m pyflakes rasid tests tools
+# 2. الوسم والدفع
+git tag -a vX.Y.Z -m "Rasid X.Y.Z" && git push origin main && git push origin vX.Y.Z
+# 3. الأصول (اختياري: workflow Release يبنيها، لكن الأصول المحلية تُتحقق قبل النشر)
+git archive --format=tar.gz --prefix="rasid-X.Y.Z/" -o rasid-X.Y.Z.tar.gz vX.Y.Z
+rpmbuild -bb rasid.spec --define "_sourcedir $PWD" --define "_topdir /tmp/rpmbuild" --define "version X.Y.Z"
+cp -a packaging/debian ./debian && dpkg-buildpackage -us -uc -b && rm -rf debian
+ARCH=x86_64 appimagetool <AppDir> Rasid-X.Y.Z-x86_64.AppImage
+sha256sum *.tar.gz *.rpm *.deb *.AppImage > SHA256SUMS
+# 4. النشر
+gh release create vX.Y.Z --title "Rasid X.Y.Z" --notes-file release-notes/X.Y.Z.md --latest <الأصول...>
+```
+
+### محاذير النشر
+
+- **الحاوية `fedora:41` في Actions لا تحتوي `git`**، فيفشل `actions/checkout` داخلها. ابنِ RPM عبر `docker run --rm -v "$PWD:/src" fedora:41 …` من مشغّل Ubuntu.
+- وظيفة DEB تحتاج `build-essential` إضافة إلى `debhelper devscripts`، وإلا يفشل `dpkg-checkbuilddeps`.
+- **لا تقرأ الاختبارات `/proc/<pid>/comm` الحقيقي**؛ تمرير `comm_root` في `parse_proc_net` هو الحل.
+- نقل الوسم بعد النشر يحتاج `git push -f origin vX.Y.Z` ثم إعادة بناء الأصول و`gh release upload --clobber`، لأن أرشيف المصدر يتغير.
+- رمز GitHub الحالي لا يملك صلاحية تعديل وصف المستودع أو موضوعاته (`PATCH /repos/{owner}/{repo}` يعيد 403)؛ تُعدَّل يدويًا.
+- `gh api repos/{owner}/{repo}` يعمل من داخل المستودع فقط (يحتاج `.git`).
 
 ## مشكلات معروفة
 
