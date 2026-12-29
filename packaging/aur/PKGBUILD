@@ -1,6 +1,6 @@
 # Maintainer: عبدالرحمن بشير <abdookrm@users.noreply.github.com>
 pkgname=rasid
-pkgver=7.0.3
+pkgver=7.0.4
 pkgrel=1
 pkgdesc="Inspect installed apps, local servers and open ports"
 arch=('any')

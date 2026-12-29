@@ -1,5 +1,5 @@
 Name:       rasid
-Version:    7.0.3
+Version:    7.0.4
 Release:    1
 Summary:    Inspect installed apps, local servers and open ports
 License:    MIT
@@ -41,6 +41,9 @@ find %{buildroot}%{_datadir}/rasid -name '__pycache__' -type d -prune -exec rm -
 %{_datadir}/rasid
 
 %changelog
+* Tue Dec 29 2026 abdookrm <abdookrm@users.noreply.github.com> - 7.0.4-1
+- Label the action buttons and fix two visual glitches
+
 * Wed Dec 24 2025 عبدالرحمن بشير <abdookrm@users.noreply.github.com> - 7.0-1
 - Split the single-file app into modules, added eight languages, an
   adaptive GTK layout, multi-distribution package managers, a pytest

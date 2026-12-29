@@ -8,7 +8,7 @@
 
 *Everything installed, everything running — in one window.*
 
-![الإصدار](https://img.shields.io/badge/الإصدار-7.0.3-0b7285)
+![الإصدار](https://img.shields.io/badge/الإصدار-7.0.4-0b7285)
 ![الرخصة](https://img.shields.io/badge/الرخصة-MIT-2f9e44)
 ![المنصات](https://img.shields.io/badge/المنصات-Fedora%20·%20Debian%20·%20Arch%20·%20openSUSE%20·%20Alpine%20·%20Void-1971c2)
 ![اللغات](https://img.shields.io/badge/اللغات-8-7048e8)
@@ -43,14 +43,14 @@ python3 rasid.py
 
 ```bash
 sudo dnf install python3-gobject gtk3 iproute polkit
-sudo rpm -i rasid-7.0.3-1.noarch.rpm      # من صفحة الإصدارات
+sudo rpm -i rasid-7.0.4-1.noarch.rpm      # من صفحة الإصدارات
 ```
 
 ### Debian / Ubuntu
 
 ```bash
 sudo apt install python3-gi gir1.2-gtk-3.0 iproute2
-sudo apt install ./rasid_7.0.3-1_all.deb  # من صفحة الإصدارات
+sudo apt install ./rasid_7.0.4-1_all.deb  # من صفحة الإصدارات
 ```
 
 ### Arch / Manjaro
@@ -75,8 +75,8 @@ sudo xbps-install python3-gobject gtk+3.0 iproute2   # Void
 ### من أرشيف الإصدار (أي توزيعة)
 
 ```bash
-tar xzf rasid-7.0.3.tar.gz
-cd rasid-7.0.3
+tar xzf rasid-7.0.4.tar.gz
+cd rasid-7.0.4
 sudo ./install.sh                 # أو: PREFIX=$HOME/.local ./install.sh
 sudo ./install.sh --uninstall     # للإزالة
 ```
@@ -84,8 +84,8 @@ sudo ./install.sh --uninstall     # للإزالة
 ### AppImage
 
 ```bash
-chmod +x Rasid-7.0.3-x86_64.AppImage
-./Rasid-7.0.3-x86_64.AppImage     # يستخدم python3 وGTK الموجودين على النظام
+chmod +x Rasid-7.0.4-x86_64.AppImage
+./Rasid-7.0.4-x86_64.AppImage     # يستخدم python3 وGTK الموجودين على النظام
 ```
 
 ### Flatpak

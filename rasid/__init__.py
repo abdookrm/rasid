@@ -1,6 +1,6 @@
 """Rasid: apps, servers and ports for every Linux distribution."""
 
-VERSION = "7.0.3"
+VERSION = "7.0.4"
 APP_ID = "io.github.abdookrm.rasid"
 APP_NAME = "Rasid"
 COPYRIGHT = "MIT"
