@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Rasid
+Name[ar]=راصد
+Comment=Manage apps, servers and ports
+Comment[ar]=إدارة البرامج والسيرفرات والمنافذ
+Exec=rasid
+Icon=rasid
+Categories=System;
