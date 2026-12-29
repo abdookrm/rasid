@@ -20,6 +20,8 @@ class BaseTab(Gtk.Box):
         head = Gtk.Box(spacing=8)
         head.pack_start(label(title, "title"), False, False, 0)
         self.summary = label("", "pill")
+        self.summary.set_no_show_all(True)  # an empty pill is a stray blue blob
+        self.summary.connect("notify::label", lambda w, _p: w.set_visible(bool(w.get_text())))
         head.pack_start(self.summary, False, False, 0)
         self.actions_row = Gtk.Box(spacing=6)
         head.pack_end(self.actions_row, False, False, 0)

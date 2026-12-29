@@ -73,7 +73,8 @@ class SettingsPage(Gtk.Box):
         appearance.attach(self.refresh, 1, row, 1, 1)
 
         row += 1
-        self.autoweb = Gtk.Switch(active=bool(state.get("autoweb", True)))
+        self.autoweb = Gtk.Switch(active=bool(state.get("autoweb", True)), halign=Gtk.Align.START,
+                                  valign=Gtk.Align.CENTER)
         self.autoweb.connect("state-set", lambda _s, value: state.set("autoweb", bool(value)) or False)
         appearance.attach(label(i18n.tr("settings.autoweb")), 0, row, 1, 1)
         appearance.attach(self.autoweb, 1, row, 1, 1)

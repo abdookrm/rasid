@@ -6,7 +6,7 @@ from .. import actions, scan_apps
 from ..i18n import tr
 from ..runners import day, human
 from . import dialogs
-from .widgets import DataTable, icon_button, label, page_header
+from .widgets import DataTable, action_bar, icon_button, label, page_header, text_button
 
 
 class AppsPage(Gtk.Box):
@@ -42,15 +42,12 @@ class AppsPage(Gtk.Box):
 
         self.pack_start(self.table, True, True, 0)
 
-        bar = Gtk.Box(spacing=6)
-        bar.get_style_context().add_class("toolbar")
-        bar.pack_start(icon_button("edit-delete-symbolic", tr("apps.action.uninstall"),
-                                   self.remove_selected, text=tr("apps.action.uninstall")), False, False, 0)
-        bar.pack_start(icon_button("edit-select-all-symbolic", tr("action.select_all"),
-                                   lambda: self.table.check_all(True), text=tr("action.select_all")),
-                       False, False, 0)
-        bar.pack_start(icon_button("edit-clear-symbolic", tr("action.clear_selection"),
-                                   self.table.clear, text=tr("action.clear_selection")), False, False, 0)
+        bar = action_bar()
+        for icon_name, key, callback in (
+                ("edit-delete-symbolic", "apps.action.uninstall", self.remove_selected),
+                ("edit-select-all-symbolic", "action.select_all", lambda: self.table.check_all(True)),
+                ("edit-clear-symbolic", "action.clear_selection", self.table.clear)):
+            bar.add(text_button(icon_name, tr(key), callback))
         exports = Gtk.MenuButton()
         exports.set_relief(Gtk.ReliefStyle.NONE)
         exports.add(Gtk.Image.new_from_icon_name("document-save-symbolic", Gtk.IconSize.BUTTON))
@@ -66,7 +63,7 @@ class AppsPage(Gtk.Box):
         menu.append(reinstall)
         menu.show_all()
         exports.set_popup(menu)
-        bar.pack_end(exports, False, False, 0)
+        bar.add(exports)
         self.pack_start(bar, False, False, 0)
 
     @property

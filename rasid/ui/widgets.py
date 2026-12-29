@@ -133,6 +133,14 @@ def text_button(icon_name, text, callback, tooltip=None):
     return widget
 
 
+def action_bar():
+    """Labelled actions that wrap onto a second line in a narrow window."""
+    bar = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=12,
+                      column_spacing=4, row_spacing=4)
+    bar.get_style_context().add_class("toolbar")
+    return bar
+
+
 def label(text, css="", **kwargs):
     widget = Gtk.Label(label=text, xalign=0, **kwargs)
     if css:

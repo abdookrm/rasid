@@ -5,7 +5,7 @@ from gi.repository import Gtk
 from .. import actions, model, scan_servers
 from ..i18n import tr
 from . import dialogs
-from .widgets import DataTable, icon_button, label, page_header
+from .widgets import DataTable, icon_button, label, page_header, action_bar, text_button
 
 VERBS = ("start", "stop", "restart", "enable", "disable")
 
@@ -19,7 +19,7 @@ class ServersPage(Gtk.Box):
         self._rerun = False
         self.table = DataTable([tr("common.name"), tr("common.source"), tr("common.state"),
                                 tr("common.boot"), tr("common.ports")], window.show_details,
-                               widths=[0, 110, 80, 80, 220])
+                               widths=[0, 110, 80, 80, 260])
 
         self.count = label("", "pill")
         refresh = icon_button("view-refresh-symbolic", tr("action.refresh"), self.refresh,
@@ -40,23 +40,22 @@ class ServersPage(Gtk.Box):
         self.pack_start(self.empty_hint, False, False, 0)
         self.pack_start(self.table, True, True, 0)
 
-        bar = Gtk.Box(spacing=6)
+        bar = action_bar()
         bar.get_style_context().add_class("toolbar")
         actions_row = (
             ("media-playback-start-symbolic", "servers.action.start", lambda: self.control("start")),
             ("media-playback-stop-symbolic", "servers.action.stop", lambda: self.control("stop")),
-            ("view-refresh-symbolic", "servers.action.restart", lambda: self.control("restart")),
-            ("media-playback-start-symbolic", "servers.action.enable", lambda: self.control("enable")),
+            ("system-reboot-symbolic", "servers.action.restart", lambda: self.control("restart")),
+            ("object-select-symbolic", "servers.action.enable", lambda: self.control("enable")),
             ("media-playback-pause-symbolic", "servers.action.disable", lambda: self.control("disable")),
             ("network-transmit-receive-symbolic", "servers.action.detect", self.detect),
             ("text-x-generic-symbolic", "servers.action.logs", self.logs),
             ("edit-delete-symbolic", "apps.action.uninstall", self.remove_selected),
         )
         for icon_name, key, callback in actions_row:
-            bar.pack_start(icon_button(icon_name, tr(key), callback, text=tr(key)), False, False, 0)
-        bar.pack_end(icon_button("edit-select-all-symbolic", tr("action.select_all"),
-                                 lambda: self.table.check_all(True), text=tr("action.select_all")),
-                     False, False, 0)
+            bar.add(text_button(icon_name, tr(key), callback))
+        bar.add(text_button("edit-select-all-symbolic", tr("action.select_all"),
+                            lambda: self.table.check_all(True)))
         self.pack_start(bar, False, False, 0)
 
     @property
