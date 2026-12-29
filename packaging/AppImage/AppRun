@@ -1,0 +1,4 @@
+#!/bin/sh
+# Run Rasid from an AppImage using the system Python and GTK stack.
+HERE="$(dirname "$(readlink -f "$0")")"
+exec python3 "$HERE/usr/share/rasid/rasid.py" "$@"

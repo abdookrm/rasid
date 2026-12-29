@@ -1,0 +1,70 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  assets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify metadata
+        run: sh scripts/check-release.sh
+      - name: Build source archive
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          git archive --format=tar.gz --prefix="rasid-$version/" -o "rasid-$version.tar.gz" HEAD
+      - name: Build wheel-less tree checksum
+        run: sha256sum rasid-*.tar.gz > SHA256SUMS
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            rasid-*.tar.gz
+            SHA256SUMS
+          generate_release_notes: true
+
+  rpm:
+    runs-on: ubuntu-24.04
+    container: fedora:41
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build RPM
+        run: |
+          dnf install -y rpm-build rpmdevtools git tar
+          version=${GITHUB_REF_NAME#v}
+          mkdir -p /tmp/src && git archive --format=tar.gz --prefix="rasid-$version/" \
+            -o "/tmp/src/rasid-$version.tar.gz" HEAD
+          rpmbuild -bb rasid.spec --define "_sourcedir /tmp/src" \
+            --define "_topdir /tmp/rpmbuild" --define "version $version"
+          find /tmp/rpmbuild/RPMS -name '*.rpm' -exec cp {} /tmp/src/ \;
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpm
+          path: /tmp/src/*.rpm
+
+  deb:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build DEB
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq debhelper devscripts
+          rm -rf /tmp/deb && mkdir -p /tmp/deb
+          cp -a . /tmp/deb/rasid
+          cp -a packaging/debian /tmp/deb/rasid/debian
+          cd /tmp/deb/rasid
+          dpkg-buildpackage -us -uc -b
+          cp /tmp/deb/*.deb /tmp/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb
+          path: /tmp/*.deb

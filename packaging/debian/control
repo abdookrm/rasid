@@ -1,0 +1,18 @@
+Source: rasid
+Section: admin
+Priority: optional
+Maintainer: Rasid maintainers <maintainers@example.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+Homepage: https://github.com/OWNER/rasid
+
+Package: rasid
+Architecture: all
+Depends: ${misc:Depends}, python3 (>= 3.9), python3-gi, gir1.2-gtk-3.0
+Recommends: iproute2, policykit-1, flatpak
+Description: Inspect installed apps, local servers and open ports
+ Rasid lists applications from every package source, services managed by
+ systemd, OpenRC or runit, containers, and the processes that listen on
+ local ports. The interface is available in eight languages, including
+ full right-to-left Arabic.

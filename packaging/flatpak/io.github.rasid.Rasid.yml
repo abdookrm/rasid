@@ -1,0 +1,28 @@
+app-id: io.github.rasid.Rasid
+runtime: org.gnome.Platform
+runtime-version: '48'
+sdk: org.gnome.Sdk
+command: rasid
+
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --filesystem=host:ro
+  - --filesystem=xdg-config/rasid:create
+  - --talk-name=org.freedesktop.Flatpak
+  - --talk-name=org.freedesktop.PolicyKit1
+
+modules:
+  - name: rasid
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 rasid.py /app/bin/rasid
+      - install -Dm644 rasid.desktop /app/share/applications/io.github.rasid.Rasid.desktop
+      - install -Dm644 rasid.svg /app/share/icons/hicolor/scalable/apps/io.github.rasid.Rasid.svg
+      - mkdir -p /app/share/rasid && cp -a rasid /app/share/rasid/rasid
+      - find /app/share/rasid -name '__pycache__' -type d -prune -exec rm -rf {} +
+    sources:
+      - type: dir
+        path: ../..

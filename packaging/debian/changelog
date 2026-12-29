@@ -1,0 +1,9 @@
+rasid (7.0.0-1) unstable; urgency=medium
+
+  * Split the single-file application into a maintainable package.
+  * Add seven translations beside Arabic and English.
+  * Adaptive layout for narrow, medium and wide windows.
+  * Support dnf, apt, pacman, zypper, apk and xbps.
+  * Add a pytest suite and release automation.
+
+ -- Rasid maintainers <maintainers@example.com>  Wed, 24 Dec 2025 12:00:00 +0000

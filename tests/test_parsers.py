@@ -1,0 +1,123 @@
+"""Parser tests: distro data, sockets and package listings (no GTK, no root)."""
+
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from rasid import platform, scan_servers  # noqa: E402
+
+FEDORA = """NAME="Fedora Linux"
+VERSION_ID=41
+ID=fedora
+ID_LIKE="fedora"
+PRETTY_NAME="Fedora Linux 41 (Workstation Edition)"
+"""
+
+UBUNTU = """NAME="Ubuntu"
+ID=ubuntu
+ID_LIKE=debian
+PRETTY_NAME="Ubuntu 24.04.1 LTS"
+"""
+
+ARCH = """NAME="Arch Linux"
+ID=arch
+ID_LIKE=arch
+"""
+
+ALPINE = """NAME="Alpine Linux"
+ID=alpine
+"""
+
+
+def test_read_os_release_parses_quotes(tmp_path):
+    path = tmp_path / "os-release"
+    path.write_text(FEDORA, encoding="utf-8")
+    data = platform.read_os_release(str(path))
+    assert data["ID"] == "fedora"
+    assert data["PRETTY_NAME"] == "Fedora Linux 41 (Workstation Edition)"
+
+
+def test_read_os_release_missing_file_is_empty(tmp_path):
+    assert platform.read_os_release(str(tmp_path / "nope")) == {}
+
+
+def test_family_detection():
+    assert platform.family_of(platform.parse_os_release(FEDORA)) == "rpm"
+    assert platform.family_of(platform.parse_os_release(UBUNTU)) == "deb"
+    assert platform.family_of(platform.parse_os_release(ARCH)) == "arch"
+    assert platform.family_of(platform.parse_os_release(ALPINE)) == "alpine"
+
+
+def test_rpm_listing_parses_size_date_and_vendor():
+    text = "bash\t5743287\t1730000000\t5.2.26\tFedora Project\nfirefox\t250000000\t1730000100\t132.0\tMozilla\n"
+    rows = platform.parse_rpm_listing(text)
+    assert [row["name"] for row in rows] == ["bash", "firefox"]
+    assert rows[0]["size"] == 5743287
+    assert rows[0]["date"] == 1730000000
+    assert rows[1]["vendor"] == "Mozilla"
+
+
+def test_dpkg_listing_keeps_only_installed_and_converts_kb():
+    text = ("bash\t1720\t5.2.26\tinstall ok installed\n"
+            "ghost\t100\t1.0\tdeinstall ok config-files\n")
+    rows = platform.parse_dpkg_listing(text)
+    assert len(rows) == 1
+    assert rows[0]["name"] == "bash"
+    assert rows[0]["size"] == 1720 * 1024
+
+
+def test_pacman_listing():
+    rows = platform.parse_pacman_listing("bash\t5743287\t5.2.026\nvim\t3000000\t9.1\n")
+    assert rows[1]["name"] == "vim"
+    assert rows[1]["size"] == 3000000
+
+
+def test_apk_and_xbps_listing():
+    apk = platform.parse_apk_listing("musl-1.2.5-r0\nbusybox-1.36.1-r7\n")
+    assert apk[0]["name"] == "musl" and apk[0]["version"] == "1.2.5-r0"
+    xbps = platform.parse_xbps_listing("ii bash-5.2.026_1 5743287\n")
+    assert xbps[0]["name"] == "bash" and xbps[0]["version"] == "5.2.026_1"
+
+
+def test_update_parsers():
+    assert platform.parse_dnf_updates("bash.x86_64 5.2.26-1.fc41 updates\n")[0]["name"] == "bash"
+    apt = ("Inst bash [5.2.21] (5.2.26 jammy-updates [amd64])\n"
+           "bash/jammy-updates 5.2.26 amd64 [upgradable from: 5.2.21]\n")
+    assert [row["version"] for row in platform.parse_apt_updates(apt)] == ["5.2.26", "5.2.26"]
+    pacman = "bash 5.2.26-1 -> 5.2.37-1\n"
+    assert platform.parse_pacman_updates(pacman)[0]["version"] == "5.2.37-1"
+    zypper = ("S | Repository | Name | Current Version | Available Version | Arch\n"
+              "v | repo-oss | bash | 5.2-1 | 5.3-1 | x86_64\n")
+    assert platform.parse_zypper_updates(zypper)[0]["name"] == "bash"
+    assert platform.parse_apk_updates("bash-5.2.26-r0 < 5.2.37-r0\n")[0]["name"] == "bash"
+    assert platform.parse_xbps_updates("bash-5.2.026_1 update 5.2.037_1\n")[0]["name"] == "bash"
+
+
+def test_parse_ss_marks_loopback_and_finds_process():
+    text = ('tcp LISTEN 0 4096 127.0.0.1:631 0.0.0.0:* users:(("cupsd",pid=812,fd=7))\n'
+            'tcp LISTEN 0 4096 0.0.0.0:8080 0.0.0.0:* users:(("nginx",pid=900,fd=6))\n'
+            'udp UNCONN 0 0 [::1]:5353 [::]:* users:(("avahi",pid=700,fd=12))\n')
+    found = scan_servers.parse_ss(text)
+    assert ("tcp", "631", True, "cupsd", 812) in found
+    assert ("tcp", "8080", False, "nginx", 900) in found
+    assert ("udp", "5353", True, "avahi", 700) in found
+
+
+def test_parse_netstat():
+    text = ("Proto Recv-Q Send-Q Local Address Foreign Address State PID/Program\n"
+            "tcp 0 0 0.0.0.0:22 0.0.0.0:* LISTEN 845/sshd\n"
+            "tcp6 0 0 :::80 :::* LISTEN 901/nginx\n")
+    found = scan_servers.parse_netstat(text)
+    assert ("tcp", "22", True, "sshd", 845) in found
+    assert ("tcp6", "80", True, "nginx", 901) in found
+
+
+def test_parse_proc_net_uses_inode_map(tmp_path):
+    table = tmp_path / "tcp"
+    table.write_text("  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
+                     "   0: 0100007F:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 4242 1\n",
+                     encoding="utf-8")
+    found = scan_servers.parse_proc_net([(str(table), "tcp")], {"4242": 321})
+    assert found == [("tcp", "8080", True, "", 321)]
