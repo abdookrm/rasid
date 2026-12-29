@@ -119,6 +119,13 @@ gh release create vX.Y.Z --title "Rasid X.Y.Z" --notes-file release-notes/X.Y.Z.
 - رمز GitHub الحالي لا يملك صلاحية تعديل وصف المستودع أو موضوعاته (`PATCH /repos/{owner}/{repo}` يعيد 403)؛ تُعدَّل يدويًا.
 - `gh api repos/{owner}/{repo}` يعمل من داخل المستودع فقط (يحتاج `.git`).
 
+## النشر (دروس 7.0.1)
+
+- `.github/workflows/release.yml` يبني RPM وDEB و`tar.gz` فقط. **لا يوجد job لـAppImage**؛ يُبنى محليًا عبر `packaging/AppImage/build.sh` (يحتاج `appimagetool`، ويعمل بـ`APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64` دون FUSE) ثم يُرفع بـ`gh release upload --clobber`.
+- خطوة «Skip when the release is already published» تفحص وجود الوسم فقط. إذا أُلغي التشغيل بعد إنشاء الإصدار، يبقى إصدار ناقص الأصول ولن يعيد التشغيل التالي النشر. لا تُلغِ تشغيل `Release` بعد بدء خطوة النشر؛ أصلح الأصول يدويًا بـ`--clobber` أو احذف الإصدار وأعد التشغيل.
+- تحقّق دائمًا بعد النشر: نزّل كل الأصول، ثم `sha256sum -c SHA256SUMS`، ثم شغّل كل حمولة بـ`--version`.
+- `release-notes/<version>.md` هو نص الإصدار المنشور؛ لا تترك فيه `OWNER` أو روابط وهمية. لتحديث نص منشور: `gh release edit <tag> --notes-file release-notes/<version>.md`.
+
 ## الأداء والاستقرار (دروس 7.0.1)
 
 التفاصيل والقياسات في `docs/performance.md`. القواعد التي لا تُخالَف:
