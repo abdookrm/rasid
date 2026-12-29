@@ -18,22 +18,25 @@ env:
 jobs:
   rpm:
     runs-on: ubuntu-24.04
-    container: fedora:41
     steps:
       - uses: actions/checkout@v4
-      - name: Build RPM
+      - name: Build RPM in Fedora
         run: |
-          dnf install -y rpm-build rpmdevtools git tar
           version=${TAG#v}
-          mkdir -p /tmp/src && git archive --format=tar.gz --prefix="rasid-$version/" \
-            -o "/tmp/src/rasid-$version.tar.gz" HEAD
-          rpmbuild -bb rasid.spec --define "_sourcedir /tmp/src" \
-            --define "_topdir /tmp/rpmbuild" --define "version $version"
-          find /tmp/rpmbuild/RPMS -name '*.rpm' -exec cp {} /tmp/src/ \;
+          git archive --format=tar.gz --prefix="rasid-$version/" -o "rasid-$version.tar.gz" HEAD
+          mkdir -p dist
+          docker run --rm -v "$PWD:/src" -w /src fedora:41 bash -c "
+            set -eu
+            dnf install -y -q rpm-build rpmdevtools tar
+            rpmbuild -bb rasid.spec --define '_sourcedir /src' \
+              --define '_topdir /src/rpmbuild' --define 'version $version'
+            cp /src/rpmbuild/RPMS/*/*.rpm /src/dist/
+          "
+          ls -l dist
       - uses: actions/upload-artifact@v4
         with:
           name: rpm
-          path: /tmp/src/*.rpm
+          path: dist/*.rpm
           if-no-files-found: error
 
   deb:
@@ -43,7 +46,7 @@ jobs:
       - name: Build DEB
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq debhelper devscripts
+          sudo apt-get install -y -qq debhelper devscripts build-essential
           rm -rf /tmp/deb && mkdir -p /tmp/deb
           cp -a . /tmp/deb/rasid
           cp -a packaging/debian /tmp/deb/rasid/debian

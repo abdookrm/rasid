@@ -119,5 +119,8 @@ def test_parse_proc_net_uses_inode_map(tmp_path):
     table.write_text("  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
                      "   0: 0100007F:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 4242 1\n",
                      encoding="utf-8")
-    found = scan_servers.parse_proc_net([(str(table), "tcp")], {"4242": 321})
-    assert found == [("tcp", "8080", True, "", 321)]
+    comm = tmp_path / "321" / "comm"
+    comm.parent.mkdir()
+    comm.write_text("nginx\n", encoding="utf-8")
+    found = scan_servers.parse_proc_net([(str(table), "tcp")], {"4242": 321}, comm_root=str(tmp_path))
+    assert found == [("tcp", "8080", True, "nginx", 321)]

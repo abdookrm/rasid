@@ -54,7 +54,7 @@ def parse_netstat(text):
     return found
 
 
-def parse_proc_net(port_files, inode_map):
+def parse_proc_net(port_files, inode_map, comm_root="/proc"):
     """Fallback: read /proc/net/tcp{,6} and map inodes to process ids."""
     found = []
     for path, proto in port_files:
@@ -76,7 +76,8 @@ def parse_proc_net(port_files, inode_map):
             name = ""
             if pid:
                 try:
-                    with open(f"/proc/{pid}/comm", encoding="utf-8", errors="ignore") as handle:
+                    comm = os.path.join(comm_root, str(pid), "comm")
+                    with open(comm, encoding="utf-8", errors="ignore") as handle:
                         name = handle.read().strip()
                 except OSError:
                     name = ""
