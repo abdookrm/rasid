@@ -1,14 +1,11 @@
 Name:       rasid
-Version:    7.0
+Version:    7.0.0
 Release:    1
 Summary:    Inspect installed apps, local servers and open ports
 License:    MIT
-URL:        https://github.com/OWNER/rasid
+URL:        https://github.com/abdookrm/rasid
 BuildArch:  noarch
-Source0:    rasid.py
-Source1:    rasid.desktop
-Source2:    rasid.svg
-Source3:    %{name}-%{version}.tar.gz
+Source0:    %{name}-%{version}.tar.gz
 Obsoletes:  appdeck < 6.0
 Requires:   python3
 Requires:   python3-gobject
@@ -24,14 +21,14 @@ containers and the processes that listen on local ports. The interface is
 available in eight languages, including full right-to-left Arabic.
 
 %prep
-%setup -q -n %{name}-%{version}
+%setup -q
 
 %build
 
 %install
-install -Dm755 %{SOURCE0} %{buildroot}%{_bindir}/rasid
-install -Dm644 %{SOURCE1} %{buildroot}%{_datadir}/applications/rasid.desktop
-install -Dm644 %{SOURCE2} %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/rasid.svg
+install -Dm755 rasid.py %{buildroot}%{_bindir}/rasid
+install -Dm644 rasid.desktop %{buildroot}%{_datadir}/applications/rasid.desktop
+install -Dm644 rasid.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/rasid.svg
 mkdir -p %{buildroot}%{_datadir}/rasid
 cp -a rasid %{buildroot}%{_datadir}/rasid/rasid
 find %{buildroot}%{_datadir}/rasid -name '__pycache__' -type d -prune -exec rm -rf {} +
@@ -43,7 +40,7 @@ find %{buildroot}%{_datadir}/rasid -name '__pycache__' -type d -prune -exec rm -
 %{_datadir}/rasid
 
 %changelog
-* Wed Dec 24 2025 Rasid maintainers <maintainers@example.com> - 7.0-1
+* Wed Dec 24 2025 عبدالرحمن بشير <abdookrm@users.noreply.github.com> - 7.0-1
 - Split the single-file app into modules, added eight languages, an
   adaptive GTK layout, multi-distribution package managers, a pytest
   suite and release automation.

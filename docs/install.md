@@ -29,7 +29,7 @@ sudo xbps-install python3-gobject gtk+3.0 iproute2 polkit
 ## من المصدر
 
 ```bash
-git clone https://github.com/OWNER/rasid.git
+git clone https://github.com/abdookrm/rasid.git
 cd rasid
 python3 rasid.py
 ```

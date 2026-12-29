@@ -1,14 +1,14 @@
 #!/usr/bin/make -f
 %:
-dh $@
+	dh $@
 
 override_dh_auto_build:
-# nothing to compile
+	# nothing to compile
 
 override_dh_auto_install:
-install -Dm755 rasid.py $(CURDIR)/debian/rasid/usr/bin/rasid
-install -Dm644 rasid.desktop $(CURDIR)/debian/rasid/usr/share/applications/rasid.desktop
-install -Dm644 rasid.svg $(CURDIR)/debian/rasid/usr/share/icons/hicolor/scalable/apps/rasid.svg
-mkdir -p $(CURDIR)/debian/rasid/usr/share/rasid
-cp -a rasid $(CURDIR)/debian/rasid/usr/share/rasid/rasid
-find $(CURDIR)/debian/rasid/usr/share/rasid -name '__pycache__' -type d -prune -exec rm -rf {} +
+	install -Dm755 rasid.py $(CURDIR)/debian/rasid/usr/bin/rasid
+	install -Dm644 rasid.desktop $(CURDIR)/debian/rasid/usr/share/applications/rasid.desktop
+	install -Dm644 rasid.svg $(CURDIR)/debian/rasid/usr/share/icons/hicolor/scalable/apps/rasid.svg
+	mkdir -p $(CURDIR)/debian/rasid/usr/share/rasid
+	cp -a rasid $(CURDIR)/debian/rasid/usr/share/rasid/rasid
+	find $(CURDIR)/debian/rasid/usr/share/rasid -name '__pycache__' -type d -prune -exec rm -rf {} +

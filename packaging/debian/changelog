@@ -6,4 +6,4 @@ rasid (7.0.0-1) unstable; urgency=medium
   * Support dnf, apt, pacman, zypper, apk and xbps.
   * Add a pytest suite and release automation.
 
- -- Rasid maintainers <maintainers@example.com>  Wed, 24 Dec 2025 12:00:00 +0000
+ -- عبدالرحمن بشير <abdookrm@users.noreply.github.com>  Wed, 24 Dec 2025 12:00:00 +0000

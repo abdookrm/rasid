@@ -1,11 +1,11 @@
 Source: rasid
 Section: admin
 Priority: optional
-Maintainer: Rasid maintainers <maintainers@example.com>
+Maintainer: عبدالرحمن بشير <abdookrm@users.noreply.github.com>
 Build-Depends: debhelper-compat (= 13)
 Standards-Version: 4.6.2
 Rules-Requires-Root: no
-Homepage: https://github.com/OWNER/rasid
+Homepage: https://github.com/abdookrm/rasid
 
 Package: rasid
 Architecture: all

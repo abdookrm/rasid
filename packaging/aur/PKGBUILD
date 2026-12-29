@@ -1,10 +1,10 @@
-# Maintainer: Rasid maintainers <maintainers@example.com>
+# Maintainer: عبدالرحمن بشير <abdookrm@users.noreply.github.com>
 pkgname=rasid
 pkgver=7.0.0
 pkgrel=1
 pkgdesc="Inspect installed apps, local servers and open ports"
 arch=('any')
-url="https://github.com/OWNER/rasid"
+url="https://github.com/abdookrm/rasid"
 license=('MIT')
 depends=('python' 'python-gobject' 'gtk3')
 optdepends=('iproute2: port ownership' 'polkit: privileged actions' 'flatpak: Flatpak apps')

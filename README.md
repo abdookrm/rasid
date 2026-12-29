@@ -34,7 +34,7 @@
 ### من المصدر (يعمل على أي توزيعة فيها GTK 3)
 
 ```bash
-git clone https://github.com/OWNER/rasid.git
+git clone https://github.com/abdookrm/rasid.git
 cd rasid
 python3 rasid.py
 ```
@@ -72,14 +72,30 @@ sudo apk add py3-gobject3 gtk+3.0 iproute2   # Alpine
 sudo xbps-install python3-gobject gtk+3.0 iproute2   # Void
 ```
 
-### Flatpak وAppImage
+### من أرشيف الإصدار (أي توزيعة)
+
+```bash
+tar xzf rasid-7.0.0.tar.gz
+cd rasid-7.0.0
+sudo ./install.sh                 # أو: PREFIX=$HOME/.local ./install.sh
+sudo ./install.sh --uninstall     # للإزالة
+```
+
+### AppImage
+
+```bash
+chmod +x Rasid-7.0.0-x86_64.AppImage
+./Rasid-7.0.0-x86_64.AppImage     # يستخدم python3 وGTK الموجودين على النظام
+```
+
+### Flatpak
 
 ```bash
 flatpak-builder --user --install --force-clean build-dir packaging/flatpak/io.github.rasid.Rasid.yml
-sh packaging/AppImage/build.sh               # ينتج Rasid-7.0.0-x86_64.AppImage
 ```
 
-> الحزم الرسمية تحتاج مستودعًا منفصلًا لكل توزيعة. ما هنا هو ملفات البناء الجاهزة، وسير عمل `Release` يبني RPM وDEB وأرشيف المصدر مع `SHA256SUMS` عند كل وسم.
+> أصول كل إصدار: أرشيف المصدر، حزمة RPM، حزمة DEB، AppImage، وملف `SHA256SUMS` للتحقق:
+> `sha256sum -c SHA256SUMS`.
 
 ## مصفوفة المنصات
 

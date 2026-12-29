@@ -1,6 +1,6 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: rasid
-Source: https://github.com/OWNER/rasid
+Source: https://github.com/abdookrm/rasid
 
 Files: *
 Copyright: 2025 Rasid maintainers

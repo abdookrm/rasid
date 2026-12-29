@@ -3,7 +3,6 @@
 set -eu
 cd "$(dirname "$0")/.."
 version=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' rasid/__init__.py)
-short=$(printf '%s' "$version" | cut -d. -f1,2)
 status=0
 
 check() {
@@ -19,7 +18,7 @@ check() {
     fi
 }
 
-check rasid.spec '^Version:[[:space:]]+[0-9.]+' "Version:    $short"
+check rasid.spec '^Version:[[:space:]]+[0-9.]+' "Version:    $version"
 check packaging/debian/changelog '^rasid \([0-9.]+-[0-9]+\)' "rasid ($version-1)"
 check packaging/aur/PKGBUILD '^pkgver=[0-9.]+' "pkgver=$version"
 
